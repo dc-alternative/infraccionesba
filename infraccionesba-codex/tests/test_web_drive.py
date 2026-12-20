@@ -1,0 +1,67 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from fastapi.security import HTTPBasicCredentials
+from fastapi import HTTPException
+from infraccionesba import web, drive
+
+
+class WebTest(unittest.TestCase):
+    def test_auth_required(self):
+        with patch.dict(os.environ, {"WEB_USER": "agent", "WEB_PASSWORD": "long-secret"}):
+            web.autenticar(HTTPBasicCredentials(username="agent", password="long-secret"))
+            with self.assertRaises(HTTPException) as error:
+                web.autenticar(HTTPBasicCredentials(username="agent", password="bad"))
+            self.assertEqual(error.exception.status_code, 401)
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(HTTPException):
+                web.autenticar(HTTPBasicCredentials(username="agent", password="long-secret"))
+
+    def test_api_sanitizes_html_and_reads_db(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "status.sqlite"
+            con = __import__("sqlite3").connect(db)
+            try:
+                con.execute("CREATE TABLE actas(acta, caso, estado, actualizado)")
+                con.execute("INSERT INTO actas VALUES(?,?,?,?)",
+                            ("<script>", "C1", "REVISAR", "hoy"))
+                con.commit()
+            finally:
+                con.close()
+            with patch.object(web, "DB", db):
+                self.assertEqual(web.registros()[0]["acta"], "<script>")
+                self.assertIn("&lt;script&gt;", web.inicio())
+
+
+class DriveTest(unittest.TestCase):
+    def test_folder_listing_paginates_and_sets_shared_drive_flags(self):
+        service = MagicMock()
+        service.files().list.return_value.execute.side_effect = [
+            {"files": [{"id": "file-000000001"}], "nextPageToken": "next"},
+            {"files": [{"id": "file-000000002"}]},
+        ]
+        result = drive.listar(service, "folder-000001")
+        self.assertEqual(len(result), 2)
+        self.assertTrue(service.files().list.call_args.kwargs["supportsAllDrives"])
+        with self.assertRaisesRegex(ValueError, "DRIVE_FOLDER_ID_INVALIDO"):
+            drive.listar(service, "x")
+
+    def test_download_checks_folder_before_content(self):
+        service = MagicMock()
+        service.files().get.return_value.execute.return_value = {
+            "id": "file-00000001", "name": "input.xlsx",
+            "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size": "20", "parents": ["other-folder-0001"],
+        }
+        with patch.dict(os.environ, {"DRIVE_FOLDER_ID": "folder-000001"}):
+            with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(
+                    ValueError, "DRIVE_ARCHIVO_INVALIDO"):
+                drive.descargar(service, "file-00000001", temp)
+        service.files().get_media.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

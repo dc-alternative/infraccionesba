@@ -98,6 +98,28 @@ los formatos, los límites y la señal de carga completada por archivo.
 
 ## Prueba local en Windows
 
+## Servidor, panel y Google Drive
+
+El panel FastAPI usa HTTP Basic. Compose lo publica solamente en loopback.
+En el servidor prepará \`.env\` desde \`.env.example\` con clave larga y única.
+Conectate mediante un túnel SSH para la primera puesta en marcha.
+No lo publiques directamente en Internet. HTTPS, protección CSRF, gestión de
+usuarios/roles y auditoría todavía faltan para acceso público.
+
+Google Drive requiere la API habilitada, una cuenta de servicio y una carpeta
+compartida con el correo de esa cuenta como lector. La cuenta debe ser miembro
+si la carpeta está en una unidad compartida. Guardá el JSON en
+\`secrets/drive-service-account.json\`, fuera de Git. Definí \`DRIVE_FOLDER_ID\`
+en \`.env\`. El adaptador lista archivos y descarga XLSX/PDF/JPEG desde esa
+carpeta, con soporte para unidades compartidas, límite de 50 MB y escritura
+temporal. El panel aún no ejecuta la sincronización ni procesa esos archivos.
+
+Desde la raíz \`infraccionesba-codex\` en Linux, ejecutá
+\`docker compose up --build -d\`. El contenedor corre sin root, persiste SQLite
+y enlaza el puerto a localhost. Comprobá \`/health\` localmente y abrí el panel
+mediante un túnel SSH. Docker no está instalado en este entorno, así que la
+imagen requiere validación en el servidor.
+
 ## Panel web y Docker Compose
 
 Instalá el proyecto y sus dependencias opcionales con
