@@ -50,6 +50,34 @@ def api_actas():
     return {"items": registros()}
 
 
+@app.post("/api/drive/sync", dependencies=[Depends(autenticar)])
+def api_sincronizar_drive():
+    from .sincronizacion import sincronizar
+    try:
+        return sincronizar(DB, DB.parent / "inbox")
+    except (ValueError, KeyError, OSError, RuntimeError):
+        raise HTTPException(status_code=503, detail="Sincronización Drive no disponible") from None
+
+
+@app.get("/api/drive/files", dependencies=[Depends(autenticar)])
+def api_archivos_drive():
+    if not DB.exists():
+        return {"items": []}
+    try:
+        with closing(sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            con.row_factory = sqlite3.Row
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='drive_files'"
+            ).fetchone()
+            if not existe:
+                return {"items": []}
+            return {"items": [dict(r) for r in con.execute(
+                "SELECT name,modified,actualizado FROM drive_files "
+                "ORDER BY actualizado DESC")]}
+    except sqlite3.Error:
+        return {"items": []}
+
+
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(autenticar)])
 def inicio():
     items = registros()
@@ -57,14 +85,20 @@ def inicio():
         "<tr>" + "".join(f"<td>{html.escape(str(x or ''))}</td>" for x in (
             r["caso"], r["acta"], r["estado"], r["actualizado"])) + "</tr>"
         for r in items)
+    archivos = api_archivos_drive()["items"]
+    drive_rows = "".join("<li>" + html.escape(str(r["name"])) + " " +
+                         html.escape(str(r.get("modified") or "")) + "</li>"
+                         for r in archivos)
     return f"""<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Seguimiento</title>
 <style>body{{font:16px system-ui;margin:4vw;color:#193b51}}table{{border-collapse:collapse;width:100%}}
 th{{background:#233b50;color:white;text-align:left}}td,th{{padding:12px;border-bottom:1px solid #ccd8df}}
 .note{{color:#566c7b}}</style><h1>Seguimiento de descargos</h1>
-<p class="note">Vista de solo lectura de SQLite. No sincroniza Google Drive ni envía descargos.</p>
+<p class="note">Vista de solo lectura. No procesa lotes ni envía descargos.</p>
+<form method="post" action="/api/drive/sync"><button>Sincronizar Excel desde Drive</button></form>
 <p>{len(items)} actas registradas</p>
 <table><thead><tr><th>Caso</th><th>Acta</th><th>Estado</th><th>Actualizado</th></tr></thead>
 <tbody>{filas or '<tr><td colspan="4">Aún no hay operaciones registradas.</td></tr>'}</tbody></table>
+<h2>Excel descargados de Drive</h2><ul>{drive_rows or '<li>Aún no se sincronizaron archivos.</li>'}</ul>
 <p class="note">La autorización, los documentos y los comprobantes requieren configuración de producción.</p>
 </html>"""

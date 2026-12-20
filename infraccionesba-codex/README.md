@@ -112,7 +112,10 @@ si la carpeta está en una unidad compartida. Guardá el JSON en
 \`secrets/drive-service-account.json\`, fuera de Git. Definí \`DRIVE_FOLDER_ID\`
 en \`.env\`. El adaptador lista archivos y descarga XLSX/PDF/JPEG desde esa
 carpeta, con soporte para unidades compartidas, límite de 50 MB y escritura
-temporal. El panel aún no ejecuta la sincronización ni procesa esos archivos.
+temporal. El botón autenticado del panel inicia la sincronización manual.
+Los Excel descargados quedan en \`/data/inbox\` y se registran en SQLite.
+La descarga es idempotente por ID, checksum y fecha. Todavía no se procesan
+los Excel ni se descargan sus adjuntos referenciados.
 
 Desde la raíz \`infraccionesba-codex\` en Linux, ejecutá
 \`docker compose up --build -d\`. El contenedor corre sin root, persiste SQLite
@@ -130,9 +133,9 @@ En un servidor Linux con Docker Compose disponible, ejecutá
 `docker compose up --build -d` desde la raíz del proyecto. Revisá
 `http://127.0.0.1:8080/health` y abrí el panel mediante un túnel SSH.
 Compose enlaza el servicio a loopback, usa SQLite persistente y corre el
-contenedor sin root. El panel solo enseña estados SQLite actuales. No procesa
-lotes, no se conecta a Drive y no tiene autenticación todavía. No publiques el
-puerto hasta añadir acceso autenticado y proxy HTTPS.
+contenedor sin root. El panel exige autenticación. No expongas el puerto sin
+HTTPS, protección CSRF, roles y auditoría. La interfaz no inicia aún el
+procesamiento de lotes.
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.
 El primer inicio crea y aprueba automáticamente un lote ficticio nuevo. Los siguientes
@@ -165,7 +168,7 @@ para verificar duplicados. El catálogo portal.csv es independiente del Excel.
 ## Estado actual
 - Especificación funcional, arquitectura, contrato de datos, backlog y criterios de aceptación.
 - Núcleo Python, control persistente de estados, validación de Excel, ejecución simulada y pruebas unitarias.
-- Adaptadores reales de portal y Drive pendientes de implementar. **No envía descargos reales.**
+- Adaptación de lectura de Drive y consulta del portal implementadas. Faltan el flujo de descargos y la presentación real.
 - El video fue analizado visualmente; no se analizó el audio ni se inspeccionó el DOM real. No se incluyen credenciales, identificadores reales ni el video.
 
 ## Empezar con Codex

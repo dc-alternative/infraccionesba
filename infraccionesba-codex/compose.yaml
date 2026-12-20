@@ -8,16 +8,11 @@ services:
       WEB_USER: ${WEB_USER:?Define WEB_USER en .env}
       WEB_PASSWORD: ${WEB_PASSWORD:?Define WEB_PASSWORD en .env}
       DRIVE_FOLDER_ID: ${DRIVE_FOLDER_ID:-}
-      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/drive-service-account.json
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-/run/secrets/drive-service-account.json}
     volumes:
       - operacion:/data
-    secrets:
-      - drive-service-account
+      - ./secrets:/run/secrets:ro
     restart: unless-stopped
 
 volumes:
   operacion:
-
-secrets:
-  drive-service-account:
-    file: ./secrets/drive-service-account.json

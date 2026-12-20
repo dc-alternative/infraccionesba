@@ -13,11 +13,13 @@
 - [x] Ensayo local de 70 casos con catálogo ficticio, control de cambios de fila y adjuntos, historial, exportación y recuperación de respaldos HTML.
 - [x] Consulta real de una página en Mi Web desde Excel con Playwright e informe local.
 - [ ] Verificar identidad de sesión, listado vacío, paginación, otros estados y elegibilidad por acta.
-- [ ] Adapter Drive con permisos mínimos, descarga de adjuntos y versionado de Excel.
+- [x] Adaptador de lectura de Excel desde Drive con sincronización manual en panel e historial idempotente.
+- [ ] Configurar y validar el adaptador con la carpeta y cuenta de servicio productivas.
+- [ ] Descargar adjuntos referenciados por cada fila y colocar los casos validados en una cola.
 - [ ] Validar documentos reales y snapshot/hash de la aprobación.
 - [x] Implementar preparación local de PDF/JPEG en orden y control de integridad antes de seleccionar el acta.
 - [x] Panel local de seguimiento de solo lectura y Compose con base SQLite persistente.
-- [ ] Ejecutar pruebas de adjuntos y revisar visualmente la conversión con documentos ficticios.
+- [x] Probar orden, integridad y conversión de adjuntos con fixtures sintéticos.
 - [ ] Verificar motivo, formatos, límites y carga múltiple en el formulario autorizado. Conectar el control de archivos y verificar cada carga antes de cualquier envío.
 - [ ] Preparación de descargo con selección exacta, dry-run y mock de envío.
 - [ ] Envío explícitamente habilitado con autorización por caso, estados por acta y reconciliación.

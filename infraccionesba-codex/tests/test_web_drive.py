@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.security import HTTPBasicCredentials
 from fastapi import HTTPException
 from infraccionesba import web, drive
+from infraccionesba.sincronizacion import sincronizar
 
 
 class WebTest(unittest.TestCase):
@@ -61,6 +62,26 @@ class DriveTest(unittest.TestCase):
                     ValueError, "DRIVE_ARCHIVO_INVALIDO"):
                 drive.descargar(service, "file-00000001", temp)
         service.files().get_media.assert_not_called()
+
+    def test_sync_is_idempotent_and_detects_change(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "run.sqlite"
+            listing = [{"id": "file-00000001", "name": "source.xlsx",
+                        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "md5Checksum": "abc", "modifiedTime": "2026-12-01"}]
+            service = MagicMock()
+            def fetch(_, file_id, folder):
+                dest = Path(folder) / "source.xlsx"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b"x")
+                return dest, {**listing[0], "parents": ["folder-000001"]}
+            with patch("infraccionesba.sincronizacion.drive.listar", return_value=listing), \
+                 patch("infraccionesba.sincronizacion.drive.descargar",
+                       side_effect=fetch):
+                first = sincronizar(db, Path(temp) / "inbox", service)
+                second = sincronizar(db, Path(temp) / "inbox", service)
+            self.assertEqual(len(first["descargados"]), 1)
+            self.assertEqual(second["sin_cambios"], 1)
 
 
 if __name__ == "__main__":
