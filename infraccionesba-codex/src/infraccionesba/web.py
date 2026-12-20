@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi import Depends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
+from fastapi import Query
 import secrets
 from contextlib import closing
 
@@ -72,10 +73,32 @@ def api_archivos_drive():
             if not existe:
                 return {"items": []}
             return {"items": [dict(r) for r in con.execute(
-                "SELECT name,modified,actualizado FROM drive_files "
+                "SELECT file_id,name,modified,actualizado FROM drive_files "
                 "ORDER BY actualizado DESC")]}
     except sqlite3.Error:
         return {"items": []}
+
+
+@app.get("/api/cola", dependencies=[Depends(autenticar)])
+def api_cola():
+    from .cola import listar
+    return {"items": listar(DB)}
+
+
+@app.post("/api/cola/importar", dependencies=[Depends(autenticar)])
+def api_importar_cola(file_id: str = Query(min_length=10, max_length=200)):
+    from .cola import importar
+    try:
+        with closing(sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            fila = con.execute(
+                "SELECT local_path FROM drive_files WHERE file_id=?", (file_id,)).fetchone()
+        if not fila:
+            raise HTTPException(status_code=404, detail="Archivo no sincronizado")
+        return importar(DB, fila[0], file_id)
+    except HTTPException:
+        raise
+    except (ValueError, OSError, sqlite3.Error):
+        raise HTTPException(status_code=400, detail="Excel no importado") from None
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(autenticar)])
@@ -89,6 +112,17 @@ def inicio():
     drive_rows = "".join("<li>" + html.escape(str(r["name"])) + " " +
                          html.escape(str(r.get("modified") or "")) + "</li>"
                          for r in archivos)
+    import_buttons = "".join(
+        f'<li>{html.escape(str(r["name"]))} '
+        f'<button type="button" data-file="{html.escape(str(r["file_id"]), quote=True)}" '
+        'onclick="importar(this.dataset.file)">'
+        "Validar y poner en cola</button></li>" for r in archivos)
+    from .cola import listar
+    trabajos = listar(DB)
+    cola_rows = "".join("<tr>" + "".join(
+        f"<td>{html.escape(str(r.get(k) or ''))}</td>"
+        for k in ("caso", "acta", "patente", "estado", "codigo")) + "</tr>"
+        for r in trabajos)
     return f"""<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Seguimiento</title>
 <style>body{{font:16px system-ui;margin:4vw;color:#193b51}}table{{border-collapse:collapse;width:100%}}
@@ -100,5 +134,10 @@ th{{background:#233b50;color:white;text-align:left}}td,th{{padding:12px;border-b
 <table><thead><tr><th>Caso</th><th>Acta</th><th>Estado</th><th>Actualizado</th></tr></thead>
 <tbody>{filas or '<tr><td colspan="4">Aún no hay operaciones registradas.</td></tr>'}</tbody></table>
 <h2>Excel descargados de Drive</h2><ul>{drive_rows or '<li>Aún no se sincronizaron archivos.</li>'}</ul>
+<h2>Importar a la cola</h2><ul>{import_buttons or '<li>No hay Excel sincronizados.</li>'}</ul>
+<h2>Casos validados</h2><table><thead><tr><th>Caso</th><th>Acta</th><th>Dominio</th>
+<th>Estado</th><th>Control</th></tr></thead>
+<tbody>{cola_rows or '<tr><td colspan="5">Cola vacía.</td></tr>'}</tbody></table>
+<script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}</script>
 <p class="note">La autorización, los documentos y los comprobantes requieren configuración de producción.</p>
 </html>"""

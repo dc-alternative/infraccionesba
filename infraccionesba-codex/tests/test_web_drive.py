@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -8,6 +9,8 @@ from fastapi.security import HTTPBasicCredentials
 from fastapi import HTTPException
 from infraccionesba import web, drive
 from infraccionesba.sincronizacion import sincronizar
+from infraccionesba.cola import importar, listar
+from openpyxl import Workbook
 
 
 class WebTest(unittest.TestCase):
@@ -35,6 +38,27 @@ class WebTest(unittest.TestCase):
             with patch.object(web, "DB", db):
                 self.assertEqual(web.registros()[0]["acta"], "<script>")
                 self.assertIn("&lt;script&gt;", web.inicio())
+
+    def test_import_queue_is_idempotent_and_does_not_save_login_fields(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            xlsx, db = root / "input.xlsx", root / "state.sqlite"
+            book = Workbook()
+            sheet = book.active
+            sheet.title = "Casos"
+            sheet.append(("id_caso","patente","dni","numero_tramite","sexo",
+                          "actas","motivo","adjuntos","autorizado"))
+            sheet.append(("C1","AA000AA","12345678","00112233445","M",
+                          "A1","MOTIVO", "D1.jpg","SI"))
+            book.save(xlsx)
+            book.close()
+            self.assertEqual(importar(db,xlsx,"drive-file-0001")["importados"],1)
+            self.assertEqual(importar(db,xlsx,"drive-file-0001")["duplicados"],1)
+            self.assertEqual(listar(db)[0]["estado"],"PENDIENTE")
+            with closing(__import__("sqlite3").connect(db)) as con:
+                columnas = [r[1] for r in con.execute("PRAGMA table_info(trabajos)")]
+            self.assertNotIn("dni",columnas)
+            self.assertNotIn("numero_tramite",columnas)
 
 
 class DriveTest(unittest.TestCase):
