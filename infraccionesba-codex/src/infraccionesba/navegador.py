@@ -1,5 +1,7 @@
 """Acceso interactivo al portal público, sin leer la sesión privada."""
 from urllib.parse import urlsplit
+import re
+from .excel import leer_casos
 
 INICIO = "https://infraccionesba.gba.gob.ar/"
 
@@ -26,7 +28,43 @@ def ingresar(pagina):
     pagina.locator("input:visible").first.wait_for()
 
 
-def abrir():
+OPCIONES = {"F": "Femenino", "M": "Masculino", "X": "No Binario"}
+
+
+def seleccionar_acceso(archivo, identificador):
+    casos = leer_casos(archivo)
+    caso = next((c for c in casos if c.id_caso == identificador.strip()), None)
+    if not caso or not caso.id_caso:
+        raise ValueError("CASO_NO_ENCONTRADO")
+    if not caso.autorizado:
+        raise ValueError("SIN_AUTORIZACION")
+    if (not re.fullmatch(r"[0-9]{7,8}", caso.dni)
+            or not re.fullmatch(r"[0-9]{11}", caso.numero_tramite)
+            or not int(caso.dni) or not int(caso.numero_tramite)):
+        raise ValueError("DOCUMENTO_FORMATO")
+    if caso.sexo.upper() not in OPCIONES:
+        raise ValueError("SEXO_INVALIDO")
+    return caso
+
+
+def completar(pagina, caso, iniciar=False):
+    dominio = "sso-renaper.gba.gob.ar"
+    validar_origen(pagina.url, dominio)
+    dni = pagina.locator("#dni")
+    tramite = pagina.locator("#nroTramite")
+    dni.fill(caso.dni)
+    pagina.get_by_role("button", name=OPCIONES[caso.sexo.upper()], exact=True).click()
+    validar_origen(pagina.url, dominio)
+    tramite.fill(caso.numero_tramite)
+    if (dni.input_value() != caso.dni or tramite.input_value() != caso.numero_tramite
+            or pagina.locator("#sexo").input_value().upper() != caso.sexo.upper()):
+        raise ValueError("FORMULARIO_NO_COINCIDE")
+    if iniciar:
+        validar_origen(pagina.url, dominio)
+        pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
+
+
+def abrir(caso=None, iniciar=False):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -41,7 +79,9 @@ def abrir():
             pagina = contexto.new_page()
             try:
                 ingresar(pagina)
-                print("RENAPER seleccionado. Continuá en el navegador. Cerralo al terminar.", flush=True)
+                if caso:
+                    completar(pagina, caso, iniciar)
+                print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
             except (Error, ValueError):
                 print("Navegación detenida. Revisá la página y su dominio manualmente.", flush=True)
             while navegador.is_connected() and contexto.pages:

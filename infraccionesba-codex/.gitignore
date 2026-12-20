@@ -7,3 +7,5 @@ var/
 secrets/
 *.sqlite*
 .pytest_cache/
+*.xlsx
+*.xlsm

@@ -1,4 +1,6 @@
 .venv
+**/*.xlsx
+**/*.xlsm
 .git
 var
 secrets

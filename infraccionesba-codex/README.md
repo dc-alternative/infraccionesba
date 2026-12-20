@@ -15,9 +15,27 @@ Verificá que el formulario esté en https://sso-renaper.gba.gob.ar/ antes de
 ingresar datos de una cuenta autorizada. Si aparece un aviso o desafío,
 revisalo manualmente. Cerrá Edge al terminar.
 
-La automatización termina en el formulario. El resto de la navegación es
-manual. El programa no extrae actas ni completa descargos. La simulación
-de Excel sigue separada del portal.
+### Inicio de sesión desde Excel
+
+Arrastrá un .xlsx sobre `PortalExcel.cmd` y escribí el ID interno del caso.
+El lanzador completa los campos e intenta iniciar sesión una vez. Para
+revisar el formulario sin pulsar el botón, usá el primer comando.
+
+```powershell
+python ejecutar.py portal --excel "C:\datos\casos.xlsx" --caso CASO-01
+python ejecutar.py portal --excel "C:\datos\casos.xlsx" --caso CASO-01 --iniciar-sesion
+```
+
+La hoja Casos requiere los nueve encabezados del [contrato](docs/02-arquitectura.md).
+Para el acceso completá como texto id_caso, dni, numero_tramite, sexo y autorizado.
+Los controles locales admiten DNI de 7 u 8 dígitos, trámite de 11 dígitos,
+F/M/X y autorización SI. El resto puede quedar vacío para esta etapa.
+Guardá el libro en una ubicación privada fuera del repositorio. El programa
+confía en la autorización de la fila y no usa el JSON del simulador.
+
+Revisá el resultado en Edge. Ante un desafío o una respuesta incierta,
+resolvelo en la ventana abierta. No hay reintentos automáticos ni verificación
+de acceso exitoso. La consulta de actas y la presentación siguen siendo manuales.
 
 ## Prueba local en Windows
 

@@ -2,7 +2,9 @@
 
 Acceso al portal real y simulador local de descargos de la Provincia de Buenos Aires.
 En Windows, [AbrirPortal.cmd](infraccionesba-codex/AbrirPortal.cmd) abre Edge
-y navega hasta RENAPER. La autenticación queda en manos del usuario.
+y navega hasta RENAPER. Para iniciar sesión desde una fila autorizada,
+arrastrá la planilla sobre [PortalExcel.cmd](infraccionesba-codex/PortalExcel.cmd)
+e ingresá el ID del caso.
 La consulta automática de actas y la integración con Drive están pendientes.
 
 Desde la raíz del repositorio, con Python 3.11 o superior y pip disponibles,

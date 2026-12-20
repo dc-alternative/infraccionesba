@@ -39,13 +39,24 @@ def main() -> None:
     acciones = {"demo": demo, "generar": generar, "aprobar": aprobar, "simular": simular}
     parser.add_argument("comando", choices=[*acciones, "portal"])
     parser.add_argument("--work-dir", type=Path)
+    parser.add_argument("--excel", type=Path)
+    parser.add_argument("--caso")
+    parser.add_argument("--iniciar-sesion", action="store_true")
     args = parser.parse_args()
-    if args.comando == "portal":
-        from .navegador import abrir
-        abrir()
-        return
+    if args.comando != "portal" and (args.excel or args.caso or args.iniciar_sesion):
+        parser.error("Las opciones de acceso requieren el comando portal.")
     base = args.work_dir or Path("var/demo" if args.comando == "demo" else "var/lote")
     try:
+        if args.comando == "portal":
+            from .navegador import abrir, seleccionar_acceso
+            if args.excel is None and (args.caso is not None or args.iniciar_sesion):
+                parser.error("Falta --excel.")
+            caso = None
+            if args.excel:
+                identificador = args.caso or input("ID del caso: ")
+                caso = seleccionar_acceso(args.excel, identificador)
+            abrir(caso, args.iniciar_sesion)
+            return
         acciones[args.comando](base)
     except FileExistsError:
         parser.error("Ya existe el lote o su aprobación. Usá simular para repetir.")
