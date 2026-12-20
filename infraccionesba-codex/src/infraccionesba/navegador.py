@@ -1,4 +1,4 @@
-"""Inicio de sesión y consulta de actas sin modificar el portal."""
+"""Consulta y preparación opcional de un descargo sin presentación."""
 from urllib.parse import urlsplit
 import re
 from .excel import leer_casos
@@ -64,7 +64,7 @@ def completar(pagina, caso, iniciar=False):
         pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
 
 
-def abrir(caso=None, iniciar=False):
+def abrir(caso=None, iniciar=False, preparar_acta=False):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -86,11 +86,15 @@ def abrir(caso=None, iniciar=False):
                     multas = consultar(pagina)
                     ruta = informe(multas, caso)
                     print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
-                    contexto.new_page().goto(ruta.resolve().as_uri())
+                    if preparar_acta:
+                        from .descargo import preparar
+                        print(preparar(pagina, caso, multas), flush=True)
+                    else:
+                        contexto.new_page().goto(ruta.resolve().as_uri())
                 else:
                     print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
             except (Error, ValueError):
-                print("No se pudo verificar el acceso o el listado completo. Revisá Edge.", flush=True)
+                print("Flujo detenido. Revisá la selección en Edge antes de repetir.", flush=True)
             while navegador.is_connected() and contexto.pages:
                 try:
                     contexto.pages[0].wait_for_timeout(500)

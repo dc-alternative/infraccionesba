@@ -42,7 +42,10 @@ def main() -> None:
     parser.add_argument("--excel", type=Path)
     parser.add_argument("--caso")
     parser.add_argument("--iniciar-sesion", action="store_true")
+    parser.add_argument("--preparar", action="store_true", help="Agregar una sola acta y detenerse en Descargos")
     args = parser.parse_args()
+    if args.preparar and not (args.comando == "portal" and args.excel and args.iniciar_sesion):
+        parser.error("--preparar requiere portal, --excel e --iniciar-sesion.")
     if args.comando != "portal" and (args.excel or args.caso or args.iniciar_sesion):
         parser.error("Las opciones de acceso requieren el comando portal.")
     base = args.work_dir or Path("var/demo" if args.comando == "demo" else "var/lote")
@@ -55,7 +58,9 @@ def main() -> None:
             if args.excel:
                 identificador = args.caso or input("ID del caso: ")
                 caso = seleccionar_acceso(args.excel, identificador)
-            abrir(caso, args.iniciar_sesion)
+            if args.preparar and (len(caso.actas) != 1 or not caso.patente):
+                parser.error("La preparación requiere una sola acta y su patente.")
+            abrir(caso, args.iniciar_sesion, args.preparar)
             return
         acciones[args.comando](base)
     except FileExistsError:

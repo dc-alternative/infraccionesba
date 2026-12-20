@@ -49,6 +49,23 @@ identidad ni elegibilidad. No se marca ninguna casilla, no se genera una reserva
 en SQLite y no se envía ningún descargo. Los datos de acceso reales nunca deben
 usarse para ensayar el simulador.
 
+## Preparar una sola acta en el portal
+
+Para agregar una multa real a Descargos, completá patente y actas en la fila
+autorizada. Escribí un solo identificador completo como texto, incluidos ceros y guiones.
+
+```powershell
+python ejecutar.py portal --excel "C:\datos\seleccion.xlsx" --caso CASO-01 --iniciar-sesion --preparar
+```
+
+El modo de consulta sigue disponible sin `--preparar`. Con esa opción el programa
+exige Descargos (0), una fila coincidente y el enlace Agregar a descargos activo.
+Lo pulsa una sola vez y comprueba acta y patente dentro de Descargos (1).
+Se detiene para revisión, sin aceptar advertencias, adjuntar ni enviar. Si ocurre
+un error tras el clic, comprobá la pestaña abierta antes de volver a ejecutar.
+El portal observado pide JPG/JPEG legible con nombre completo, firma y DNI.
+Falta confirmar los formatos que admite el control de carga.
+
 ## Prueba local en Windows
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.
