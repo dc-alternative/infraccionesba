@@ -55,8 +55,37 @@ def comprobar_apartado(pagina, caso, multas):
     return "REVISAR_SELECCION"
 
 
-def preparar(pagina, caso, multas):
+def preparar(pagina, caso, multas, archivos=()):
+    if bool(archivos) != bool(caso.adjuntos):
+        raise ValueError("ADJUNTOS_NO_PREPARADOS")
+    for archivo in archivos:
+        archivo.verificar()
     agregar(pagina, caso, multas)
     verificar(pagina)
     pestana(pagina, 1).click(timeout=5000)
     return comprobar_apartado(pagina, caso, multas)
+
+
+def cargar_en_control(control, archivos, verificar_carga):
+    """Adaptador pendiente de conectar al formulario verificado tras la advertencia."""
+    verificar(control.page)
+    if not callable(verificar_carga):
+        raise ValueError("FALTA_VERIFICACION")
+    if not archivos or control.count() != 1 or not control.is_enabled():
+        raise ValueError("CONTROL_NO_DISPONIBLE")
+    if control.get_attribute("type") != "file":
+        raise ValueError("CONTROL_INVALIDO")
+    if len(archivos) > 1 and control.get_attribute("multiple") is None:
+        raise ValueError("REVISAR_CARGA_MULTIPLE")
+    aceptados = {v.strip().lower() for v in (control.get_attribute("accept") or "").split(",")}
+    for archivo in archivos:
+        archivo.verificar()
+        extension = archivo.ruta.suffix.lower()
+        tipos = {".pdf": {"application/pdf"}, ".jpg": {"image/jpeg", "image/*"},
+                 ".jpeg": {"image/jpeg", "image/*"}}
+        if extension not in tipos or not aceptados.intersection(tipos[extension] | {extension}):
+            raise ValueError("FORMATO_NO_CONFIRMADO")
+    verificar(control.page)
+    control.set_input_files([a.ruta.resolve() for a in archivos])
+    if verificar_carga(archivos) is not True:
+        raise ValueError("CARGA_NO_VERIFICADA")

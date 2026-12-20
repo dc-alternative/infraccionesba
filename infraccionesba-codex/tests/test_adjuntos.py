@@ -1,0 +1,66 @@
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from PIL import Image
+from infraccionesba.adjuntos import preparar_archivos
+from infraccionesba.descargo import cargar_en_control
+from infraccionesba.domain import Caso
+
+
+class AdjuntosTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.docs = self.base / "documentos"
+        self.docs.mkdir()
+        self.caso = Caso("TEST", "AA000AA", "00000000", "00000000000", "F",
+                         ("A1",), "FICTICIO", ("escrito.pdf", "frente.jpg"), True)
+        (self.docs / "escrito.pdf").write_bytes(b"%PDF-ficticio")
+        Image.new("RGB", (12, 12), "white").save(self.docs / "frente.jpg")
+        self.salida = self.base / "salida"
+
+    def preparar(self, formato="jpg"):
+        return preparar_archivos(self.base, self.caso, formato, self.salida)
+
+    @staticmethod
+    def render(programa, *args):
+        if programa == "pdfinfo":
+            return "Pages: 10\nEncrypted: no\n"
+        for n in reversed(range(1, 11)):
+            Image.new("RGB", (10, 10), "blue").save(f"{args[-1]}-{n}.jpg")
+
+    @patch("infraccionesba.adjuntos.poppler")
+    def test_orden_y_carga(self, poppler):
+        poppler.side_effect = self.render
+        archivos = self.preparar()
+        self.assertEqual([a.ruta.name for a in archivos],
+                         [f"doc-0001-{i}.jpg" for i in range(1, 11)] + ["doc-0002.jpg"])
+        control = MagicMock()
+        control.page.url = "https://infraccionesba.gba.gob.ar/mi-web"
+        control.count.return_value = 1
+        control.get_attribute.side_effect = {"accept": "image/jpeg", "type": "file", "multiple": ""}.get
+        cargar_en_control(control, archivos, lambda enviados: enviados == archivos)
+        control.set_input_files.assert_called_once_with([a.ruta.resolve() for a in archivos])
+        archivos[0].ruta.write_bytes(b"cambio")
+        with self.assertRaisesRegex(ValueError, "ADJUNTO_MODIFICADO"):
+            cargar_en_control(control, archivos, lambda _: True)
+        control.set_input_files.assert_called_once()
+
+    @patch("infraccionesba.adjuntos.poppler")
+    def test_original_e_incompleto(self, poppler):
+        poppler.return_value = "Pages: 2\nEncrypted: no\n"
+        with self.assertRaisesRegex(ValueError, "CONVERSION_INCOMPLETA"):
+            self.preparar()
+        self.assertEqual(list(self.salida.iterdir()), [])
+        originales = self.preparar("original")
+        self.assertEqual(originales[0].ruta.read_bytes(), (self.docs / "escrito.pdf").read_bytes())
+        self.assertEqual(len(originales), 2)
+
+    def test_rechaza_ruta_externa_y_falta_de_permiso(self):
+        for cambios in (dict(autorizado=False), dict(adjuntos=("../otro.pdf",)), dict(adjuntos=())):
+            with self.assertRaises(ValueError):
+                preparar_archivos(self.base, replace(self.caso, **cambios), salida=self.salida)

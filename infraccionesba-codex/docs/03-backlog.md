@@ -15,11 +15,16 @@
 - [ ] Verificar identidad de sesión, listado vacío, paginación, otros estados y elegibilidad por acta.
 - [ ] Adapter Drive con permisos mínimos, descarga de adjuntos y versionado de Excel.
 - [ ] Validar documentos reales y snapshot/hash de la aprobación.
+- [x] Implementar preparación local de PDF/JPEG en orden y control de integridad antes de seleccionar el acta.
+- [x] Panel local de seguimiento de solo lectura y Compose con base SQLite persistente.
+- [ ] Ejecutar pruebas de adjuntos y revisar visualmente la conversión con documentos ficticios.
+- [ ] Verificar motivo, formatos, límites y carga múltiple en el formulario autorizado. Conectar el control de archivos y verificar cada carga antes de cualquier envío.
 - [ ] Preparación de descargo con selección exacta, dry-run y mock de envío.
 - [ ] Envío explícitamente habilitado con autorización por caso, estados por acta y reconciliación.
 - [ ] Generar PDF real y subirlo; persistir fase de evidencia.
 - [ ] Exportar resultados por acta y recuperar actualizaciones tras conflicto de Excel.
-- [ ] Worker periódico, lock y Docker de producción con volumen persistente, secrets, healthcheck y límites.
+- [ ] Worker periódico, lock, proxy HTTPS, secrets, healthcheck y límites.
+- [ ] Añadir autenticación/roles al panel antes de exponerlo fuera de localhost.
 
 ## P2 — robustez
 - [ ] Pruebas e2e en fixtures y cuenta autorizada.

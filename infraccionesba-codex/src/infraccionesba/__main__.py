@@ -37,7 +37,8 @@ def demo(work_dir: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Simulador local y acceso interactivo a InfraccionesBA")
     acciones = {"demo": demo, "generar": generar, "aprobar": aprobar, "simular": simular}
-    parser.add_argument("comando", choices=[*acciones, "portal"])
+    parser.add_argument("comando", choices=[*acciones, "portal", "adjuntos"])
+    parser.add_argument("--formato", choices=["jpg", "original"])
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--excel", type=Path)
     parser.add_argument("--caso")
@@ -46,10 +47,25 @@ def main() -> None:
     args = parser.parse_args()
     if args.preparar and not (args.comando == "portal" and args.excel and args.iniciar_sesion):
         parser.error("--preparar requiere portal, --excel e --iniciar-sesion.")
-    if args.comando != "portal" and (args.excel or args.caso or args.iniciar_sesion):
+    if args.formato and not (args.comando == "adjuntos" or args.preparar):
+        parser.error("--formato requiere adjuntos o portal --preparar.")
+    if args.comando == "adjuntos" and (not args.excel or args.iniciar_sesion):
+        parser.error("adjuntos requiere --excel y funciona sin iniciar sesión.")
+    if args.comando not in ("portal", "adjuntos") and (args.excel or args.caso or args.iniciar_sesion):
         parser.error("Las opciones de acceso requieren el comando portal.")
     base = args.work_dir or Path("var/demo" if args.comando == "demo" else "var/lote")
     try:
+        if args.comando == "adjuntos":
+            from .adjuntos import preparar_archivos
+            identificador = (args.caso or input("ID del caso: ")).strip()
+            caso = next((c for c in leer_casos(args.excel)
+                         if c.id_caso and c.id_caso == identificador), None)
+            if caso is None:
+                raise ValueError("CASO_NO_ENCONTRADO")
+            archivos = preparar_archivos(args.excel.parent, caso, args.formato or "jpg",
+                                          args.work_dir or Path("var/adjuntos"))
+            print(f"Preparados {len(archivos)} archivos. Carpeta: {archivos[0].ruta.parent}")
+            return
         if args.comando == "portal":
             from .navegador import abrir, seleccionar_acceso
             if args.excel is None and (args.caso is not None or args.iniciar_sesion):
@@ -60,7 +76,12 @@ def main() -> None:
                 caso = seleccionar_acceso(args.excel, identificador)
             if args.preparar and (len(caso.actas) != 1 or not caso.patente):
                 parser.error("La preparación requiere una sola acta y su patente.")
-            abrir(caso, args.iniciar_sesion, args.preparar)
+            archivos = ()
+            if args.preparar and (caso.adjuntos or args.formato):
+                from .adjuntos import preparar_archivos
+                archivos = preparar_archivos(args.excel.parent, caso, args.formato or "jpg")
+                print(f"Preparados {len(archivos)} archivos en {archivos[0].ruta.parent}")
+            abrir(caso, args.iniciar_sesion, args.preparar, archivos)
             return
         acciones[args.comando](base)
     except FileExistsError:

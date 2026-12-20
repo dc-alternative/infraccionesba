@@ -49,13 +49,10 @@ def generar(base: Path):
     libro.close()
 
 
-def huella(base, caso):
-    if caso.errores():
-        raise ValueError(caso.errores()[0])
+def documentos(base, caso):
     carpeta = base / "documentos"
     if carpeta.is_symlink() or carpeta.resolve() != base.resolve() / "documentos":
         raise ValueError("CARPETA_INVALIDA")
-    hashes = []
     for nombre in caso.adjuntos:
         if not re.fullmatch(r"[\w-][\w .-]*", nombre) or nombre.endswith("."):
             raise ValueError("REFERENCIA_INVALIDA")
@@ -63,6 +60,14 @@ def huella(base, caso):
         if (ruta.is_symlink() or ruta.resolve().parent != carpeta.resolve()
                 or ruta.is_reserved() or not ruta.is_file() or not ruta.stat().st_size):
             raise ValueError("ADJUNTO_INVALIDO")
+        yield ruta
+
+
+def huella(base, caso):
+    if caso.errores():
+        raise ValueError(caso.errores()[0])
+    hashes = []
+    for ruta in documentos(base, caso):
         with ruta.open("rb") as archivo:
             hashes.append(hashlib.file_digest(archivo, "sha256").hexdigest())
     datos = json.dumps([asdict(caso), hashes], sort_keys=True).encode()

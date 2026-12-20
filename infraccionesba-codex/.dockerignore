@@ -1,6 +1,10 @@
 .venv
 **/*.xlsx
 **/*.xlsm
+**/documentos
+**/*.pdf
+**/*.jpg
+**/*.jpeg
 .git
 var
 secrets

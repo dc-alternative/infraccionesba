@@ -66,7 +66,51 @@ un error tras el clic, comprobá la pestaña abierta antes de volver a ejecutar.
 El portal observado pide JPG/JPEG legible con nombre completo, firma y DNI.
 Falta confirmar los formatos que admite el control de carga.
 
+## Preparar documentos desde el Excel
+
+Colocá los archivos en una carpeta privada llamada `documentos` junto al Excel.
+En la columna `adjuntos` escribí nombres simples, por ejemplo
+`descargo.pdf;frente.jpg;dorso.jpg`. El orden de la celda determina el orden
+de los documentos. La fila debe tener autorización SI, una patente y una sola acta.
+La preparación local no necesita navegador, credenciales válidas ni acceso a Internet.
+
+Instalá las dependencias de Python con `python -m pip install -e .`.
+Para PDF se necesitan `pdfinfo` y `pdftoppm` de Poppler en el PATH.
+El Dockerfile instala poppler-utils. Desde la carpeta del proyecto ejecutá
+
+```powershell
+python ejecutar.py adjuntos --excel "C:\datos\casos.xlsx" --caso CASO-01
+```
+
+Cada ejecución genera una subcarpeta nueva en `var/adjuntos/`. El modo
+predeterminado convierte cada página PDF en un JPG con 3508 píxeles en su
+lado mayor y calidad 94. Copia las imágenes JPEG existentes sin recomprimir.
+Para conservar también los PDF en su formato original agregá `--formato original`.
+Los documentos fuente quedan intactos. Una imagen no conserva la verificación
+de una firma digital del PDF. Revisá legibilidad, firma, orden y contenido.
+Los archivos quedan en disco hasta que los retires. Mantené el acceso restringido.
+
+Si usás `portal --preparar` con adjuntos, el programa prepara los archivos antes
+de iniciar sesión y comprueba su integridad antes de seleccionar el acta.
+El comando `adjuntos` por sí solo nunca abre el portal.
+La carga automática está desconectada hasta confirmar en el formulario real
+los formatos, los límites y la señal de carga completada por archivo.
+
 ## Prueba local en Windows
+
+## Panel web y Docker Compose
+
+Instalá el proyecto y sus dependencias opcionales con
+`python -m pip install -e ".[integrations]"`. Arrancá el panel local con
+`uvicorn infraccionesba.web:app --host 127.0.0.1 --port 8080`.
+
+En un servidor Linux con Docker Compose disponible, ejecutá
+`docker compose up --build -d` desde la raíz del proyecto. Revisá
+`http://127.0.0.1:8080/health` y abrí el panel mediante un túnel SSH.
+Compose enlaza el servicio a loopback, usa SQLite persistente y corre el
+contenedor sin root. El panel solo enseña estados SQLite actuales. No procesa
+lotes, no se conecta a Drive y no tiene autenticación todavía. No publiques el
+puerto hasta añadir acceso autenticado y proxy HTTPS.
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.
 El primer inicio crea y aprueba automáticamente un lote ficticio nuevo. Los siguientes

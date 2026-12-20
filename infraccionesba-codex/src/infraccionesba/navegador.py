@@ -64,7 +64,7 @@ def completar(pagina, caso, iniciar=False):
         pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
 
 
-def abrir(caso=None, iniciar=False, preparar_acta=False):
+def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -88,7 +88,8 @@ def abrir(caso=None, iniciar=False, preparar_acta=False):
                     print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
                     if preparar_acta:
                         from .descargo import preparar
-                        print(preparar(pagina, caso, multas), flush=True)
+                        estado = preparar(pagina, caso, multas, archivos)
+                        print(estado, flush=True)
                     else:
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:

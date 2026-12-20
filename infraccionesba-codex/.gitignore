@@ -9,3 +9,7 @@ secrets/
 .pytest_cache/
 *.xlsx
 *.xlsm
+documentos/
+*.pdf
+*.jpg
+*.jpeg
