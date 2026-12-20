@@ -1,4 +1,4 @@
-"""Acceso interactivo al portal público, sin leer la sesión privada."""
+"""Inicio de sesión y consulta de actas sin modificar el portal."""
 from urllib.parse import urlsplit
 import re
 from .excel import leer_casos
@@ -81,9 +81,16 @@ def abrir(caso=None, iniciar=False):
                 ingresar(pagina)
                 if caso:
                     completar(pagina, caso, iniciar)
-                print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
+                if caso and iniciar:
+                    from .consulta import consultar, informe
+                    multas = consultar(pagina)
+                    ruta = informe(multas, caso)
+                    print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
+                    contexto.new_page().goto(ruta.resolve().as_uri())
+                else:
+                    print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
             except (Error, ValueError):
-                print("Navegación detenida. Revisá la página y su dominio manualmente.", flush=True)
+                print("No se pudo verificar el acceso o el listado completo. Revisá Edge.", flush=True)
             while navegador.is_connected() and contexto.pages:
                 try:
                     contexto.pages[0].wait_for_timeout(500)

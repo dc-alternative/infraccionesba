@@ -33,9 +33,21 @@ F/M/X y autorización SI. El resto puede quedar vacío para esta etapa.
 Guardá el libro en una ubicación privada fuera del repositorio. El programa
 confía en la autorización de la fila y no usa el JSON del simulador.
 
-Revisá el resultado en Edge. Ante un desafío o una respuesta incierta,
-resolvelo en la ventana abierta. No hay reintentos automáticos ni verificación
-de acceso exitoso. La consulta de actas y la presentación siguen siendo manuales.
+Con inicio automático, Playwright espera el regreso a Mi Web y lee el listado.
+Si el total de la pestaña coincide con las actas únicas visibles, abre un informe
+local en otra pestaña de Edge. Los HTML de `var/consultas/` contienen dominios,
+actas e importes. Mantenelos privados. Se excluyen de Git.
+
+La consulta admite una página con al menos un acta, causa CON DEUDA y cupón
+vencido o en fecha. Si hay más páginas, campos inesperados, importes ambiguos
+o fechas inválidas, la aplicación detiene la consulta sin publicar datos parciales.
+Ante un desafío, revisá Edge. El programa no reintenta el inicio de sesión.
+
+El informe compara los IDs de actas y el dominio indicados en el Excel.
+Sin selección muestra todo el listado para revisión. La coincidencia no prueba
+identidad ni elegibilidad. No se marca ninguna casilla, no se genera una reserva
+en SQLite y no se envía ningún descargo. Los datos de acceso reales nunca deben
+usarse para ensayar el simulador.
 
 ## Prueba local en Windows
 

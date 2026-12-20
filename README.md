@@ -5,7 +5,8 @@ En Windows, [AbrirPortal.cmd](infraccionesba-codex/AbrirPortal.cmd) abre Edge
 y navega hasta RENAPER. Para iniciar sesión desde una fila autorizada,
 arrastrá la planilla sobre [PortalExcel.cmd](infraccionesba-codex/PortalExcel.cmd)
 e ingresá el ID del caso.
-La consulta automática de actas y la integración con Drive están pendientes.
+La aplicación consulta las actas visibles en Mi Web y abre un informe local.
+Quedan pendientes la paginación, la integración con Drive y los descargos reales.
 
 Desde la raíz del repositorio, con Python 3.11 o superior y pip disponibles,
 ejecutá en PowerShell

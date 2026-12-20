@@ -11,7 +11,8 @@
 ## P1 — MVP
 - [x] Contratos de dominio, ingesta de Excel, worker simulado, persistencia, pruebas base.
 - [x] Ensayo local de 70 casos con catálogo ficticio, control de cambios de fila y adjuntos, historial, exportación y recuperación de respaldos HTML.
-- [ ] Adapter Playwright real: lectura/consulta primero, sin envío.
+- [x] Consulta real de una página en Mi Web desde Excel con Playwright e informe local.
+- [ ] Verificar identidad de sesión, listado vacío, paginación, otros estados y elegibilidad por acta.
 - [ ] Adapter Drive con permisos mínimos, descarga de adjuntos y versionado de Excel.
 - [ ] Validar documentos reales y snapshot/hash de la aprobación.
 - [ ] Preparación de descargo con selección exacta, dry-run y mock de envío.
