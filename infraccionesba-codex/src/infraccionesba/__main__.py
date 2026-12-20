@@ -35,11 +35,15 @@ def demo(work_dir: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Starter offline (sin acceso al portal)")
+    parser = argparse.ArgumentParser(description="Simulador local y acceso interactivo a InfraccionesBA")
     acciones = {"demo": demo, "generar": generar, "aprobar": aprobar, "simular": simular}
-    parser.add_argument("comando", choices=acciones)
+    parser.add_argument("comando", choices=[*acciones, "portal"])
     parser.add_argument("--work-dir", type=Path)
     args = parser.parse_args()
+    if args.comando == "portal":
+        from .navegador import abrir
+        abrir()
+        return
     base = args.work_dir or Path("var/demo" if args.comando == "demo" else "var/lote")
     try:
         acciones[args.comando](base)

@@ -3,6 +3,22 @@
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.
 
+## Portal real en Windows
+
+Abrí `AbrirPortal.cmd` o ejecutá `python ejecutar.py portal`. Requiere Microsoft
+Edge, openpyxl y Playwright. Para instalar las dependencias en otro equipo
+desde esta carpeta usá `python -m pip install -e ".[integrations]"`.
+
+Se abre una sesión temporal de Edge. El programa sigue el enlace Mi Web de
+https://infraccionesba.gba.gob.ar/ y selecciona RENAPER en sso.gba.gob.ar.
+Verificá que el formulario esté en https://sso-renaper.gba.gob.ar/ antes de
+ingresar datos de una cuenta autorizada. Si aparece un aviso o desafío,
+revisalo manualmente. Cerrá Edge al terminar.
+
+La automatización termina en el formulario. El resto de la navegación es
+manual. El programa no extrae actas ni completa descargos. La simulación
+de Excel sigue separada del portal.
+
 ## Prueba local en Windows
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.

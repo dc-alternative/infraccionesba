@@ -1,7 +1,9 @@
 # InfraccionesBA
 
-Simulador local del flujo de descargos de la Provincia de Buenos Aires.
-Trabaja con datos ficticios. La integración con el portal y Drive está pendiente.
+Acceso al portal real y simulador local de descargos de la Provincia de Buenos Aires.
+En Windows, [AbrirPortal.cmd](infraccionesba-codex/AbrirPortal.cmd) abre Edge
+y navega hasta RENAPER. La autenticación queda en manos del usuario.
+La consulta automática de actas y la integración con Drive están pendientes.
 
 Desde la raíz del repositorio, con Python 3.11 o superior y pip disponibles,
 ejecutá en PowerShell
