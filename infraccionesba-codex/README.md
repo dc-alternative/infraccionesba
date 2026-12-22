@@ -117,14 +117,13 @@ completa ni confirma ese trámite. Si el operador lo resuelve manualmente en el 
 llega a Mi Web, la aplicación retoma la consulta. Si no, se detiene sin seleccionar
 actas.
 
-Después de detectar un resultado `PRESENTADO`, se genera un PDF A4 privado con
-la captura completa del portal, acta, dominio, estado y fecha UTC. El panel lo
-ofrece con acceso autenticado y valida tamaño y SHA-256 antes de descargarlo.
-Está rotulado como respaldo interno, no como acuse oficial. Si el portal confirma
-el envío y falla la generación del PDF, el acta permanece presentada, el panel
-marca la evidencia pendiente y una repetición no vuelve a enviar el descargo.
-La descarga de un comprobante oficial, si el portal ofrece uno, queda pendiente
-de identificar y validar en la E2E supervisada.
+Después de detectar un resultado `PRESENTADO`, se genera el PDF de resultado
+mostrado en el video, con la captura completa del portal, acta, dominio, estado
+y fecha UTC. El panel lo ofrece con acceso autenticado y valida tamaño y SHA-256
+antes de descargarlo. Si el portal confirma el envío y falla la generación del
+PDF, el acta permanece presentada, el panel marca la evidencia pendiente y una
+repetición no vuelve a enviar el descargo. La E2E debe comprobar el contenido
+final de la página que se imprime después de la confirmación.
 
 ## Prueba local en Windows
 

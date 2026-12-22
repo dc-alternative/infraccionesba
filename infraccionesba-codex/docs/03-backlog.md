@@ -6,7 +6,7 @@
 - [ ] Probar manualmente un caso autorizado; comprobar acceso desde Chile.
 - [ ] Mapear DOM login, sexo, listado/paginación, acción de descargo por acta, agrupamiento, carga, confirmación, estados y página imprimible.
 - [ ] Definir política de varios casos del mismo titular y actas ya presentadas.
-- [ ] Confirmar si existe comprobante oficial, además de la impresión del video.
+- [x] Tomar la impresión y guardado de la página del portal como PDF de resultado solicitado en el video; no se muestra una descarga separada.
 
 ## P1 — MVP
 - [x] Contratos de dominio, ingesta de Excel, worker simulado, persistencia, pruebas base.
@@ -23,8 +23,7 @@
 - [x] Implementar selección exacta, prevalidación, carga de tres archivos en el formulario y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
 - [x] Implementar flujo supervisado con vista previa de adjuntos y dos confirmaciones ligadas al acta exacta; sin token de operador, no se reserva ni se pulsa el primer botón.
 - [x] Persistir estados por acta y bloquear reenvíos; los resultados ambiguos quedan en revisión. La reconciliación real de estados ENVIANDO sigue pendiente.
-- [x] Generar PDF local de respaldo tras confirmar el estado; validar archivo/huella y mostrarlo autenticado en el panel. No se etiqueta como comprobante oficial.
-- [ ] Detectar, descargar y validar un comprobante oficial si el portal lo ofrece; el mecanismo aún no se identificó.
+- [x] Generar PDF local de resultado tras confirmar el estado; validar archivo/huella y mostrarlo autenticado en el panel.
 - [ ] Exportar resultados por acta y recuperar actualizaciones tras conflicto de Excel.
 - [ ] Worker periódico, lock, proxy HTTPS, secrets, healthcheck y límites.
 - [ ] Añadir autenticación/roles al panel antes de exponerlo fuera de localhost.
@@ -45,6 +44,6 @@
 - CA05: timeout posterior al clic detiene el caso; no lo reenvía.
 - CA06: confirmación del portal sin PDF deja presentación verificada y evidencia pendiente, no reenvía. Cubierto con prueba simulada.
 - CA07: confirmación parcial mantiene estados individualizados y requiere revisión.
-- CA08: PDF de respaldo muestra la pantalla real verificada, se archiva en carpeta privada y se enlaza en el resultado; no se confunde con el acuse oficial.
+- CA08: PDF de resultado muestra la pantalla real verificada, se archiva en carpeta privada y se enlaza en el resultado.
 - CA09: reinicio conserva estados; las credenciales y documentos no aparecen en logs.
 - CA10: procesar lote de 70 casos con portal mock sin duplicados y con resultados trazables.

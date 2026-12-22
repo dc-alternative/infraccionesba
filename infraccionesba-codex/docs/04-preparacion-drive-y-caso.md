@@ -73,7 +73,7 @@ reserva de acta en SQLite.
 
 ## Manifiesto mínimo de evidencia
 
-La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce `respaldo-portal.pdf` con la pantalla completa y la conciliación básica. El panel valida la huella y ofrece el archivo mediante autenticación. El documento se identifica como respaldo interno, no como comprobante oficial. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. Las referencias de Drive y la descarga de un acuse oficial, si existe, siguen pendientes.
+La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce `respaldo-portal.pdf` con la pantalla completa y la conciliación básica, siguiendo la acción de imprimir y guardar como PDF vista en el video. El panel valida la huella y ofrece el archivo mediante autenticación. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. La E2E debe comprobar que la impresión final refleja el estado posterior a la confirmación.
 
 ## Validación pendiente antes de usar el caso real
 

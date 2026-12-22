@@ -11,9 +11,9 @@ El gestor/abogado matriculado administra cerca de 70 casos diarios y elige qué 
 | 01:12–01:17 | Pantalla Ingresar Descargo y selector de motivo. |
 | 01:21–01:40 | Adjunta varios archivos (se ven documentos/imágenes); no se pudo confirmar formato obligatorio de cada uno. |
 | 01:41–01:48 | Posible confirmación tras el envío. Falta verificar el mensaje exacto y el estado por acta en una sesión autorizada. |
-| 01:55–02:25 | Imprimir → Guardar como PDF, nombrar archivo y guardar. |
+| 01:55–02:25 | Imprimir la página del portal, elegir Guardar como PDF, nombrar archivo y guardar. Es el PDF de resultado mostrado en el video. No se ve una descarga separada de acuse. |
 
-No se observa CAPTCHA en los fotogramas inspeccionados. El audio no se pudo analizar. No asumir que la impresión sea un comprobante oficial de recepción ni que todos los trámites admitan agrupamiento. Confirmar rótulos exactos con DOM real.
+No se observa CAPTCHA en los fotogramas inspeccionados. El audio no se pudo analizar. El material muestra como respaldo el PDF de la página impresa, sin una descarga separada de acuse. La E2E debe verificar que la impresión se haga sobre la página posterior a la confirmación y que refleje el estado por acta. Confirmar rótulos exactos con DOM real.
 
 ## Casos de uso
 | ID | Caso | Resultado esperado |
@@ -27,7 +27,7 @@ No se observa CAPTCHA en los fotogramas inspeccionados. El audio no se pudo anal
 | CU07 | Adjuntar documentación | Todos los archivos esperados, carga completa comprobada. |
 | CU08 | Presentar | Confirmación previa, registro de intento antes del clic. |
 | CU09 | Verificar | Estado por acta observado tras confirmar. |
-| CU10 | Generar respaldo | PDF de la página postenvío; comprobante oficial separado si existe. |
+| CU10 | Generar respaldo | PDF guardado desde la página del portal posterior a la confirmación. |
 | CU11 | Subir respaldo a Drive | Archivo privado y enlace registrado. |
 | CU12 | Actualizar Excel | Estado por caso/acta, timestamp, evidencia y error sanitizado. |
 | CU13 | Gestionar errores | Revisión, recuperación segura y reintentos sin duplicados. |

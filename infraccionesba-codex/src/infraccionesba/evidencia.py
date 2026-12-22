@@ -70,7 +70,7 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None, pdf_respa
 
 
 def generar_pdf_respaldo(browser_type, pagina, caso, resultado, ruta, canal="chrome"):
-    """Crea un PDF privado de la página verificada, marcado como respaldo interno."""
+    """Crea un PDF privado de la página verificada para entregar como resultado."""
     if resultado != "PRESENTADO":
         raise ValueError("PDF_REQUIERE_RESULTADO_VERIFICADO")
     ruta = Path(ruta)
@@ -87,21 +87,20 @@ def generar_pdf_respaldo(browser_type, pagina, caso, resultado, ruta, canal="chr
     imagen = base64.b64encode(captura).decode("ascii")
     fecha = datetime.now(timezone.utc).isoformat()
     documento = f"""<!doctype html><html lang="es"><meta charset="utf-8">
-<title>Respaldo interno de verificación del portal</title>
+<title>Resultado del trámite · InfraccionesBA</title>
 <style>@page{{size:A4;margin:14mm}}body{{font:12px Arial,sans-serif;color:#18343c}}
 h1{{font-size:19px;margin:0 0 8px}}.notice{{border:1px solid #9b6b00;padding:8px;margin:12px 0}}
 dl{{display:grid;grid-template-columns:130px 1fr;gap:6px;margin:12px 0}}
 dt{{font-weight:bold}}dd{{margin:0;overflow-wrap:anywhere}}img{{display:block;width:100%;height:auto;
 max-height:235mm;object-fit:contain}}small{{color:#52666c}}</style>
-<h1>Respaldo interno de verificación del portal</h1>
-<div class="notice"><strong>No es un comprobante oficial de recepción.</strong>
-Es una copia de la pantalla observada después de verificar el estado.</div>
+<h1>Resultado del trámite · InfraccionesBA</h1>
+<div class="notice">PDF guardado desde la página del portal después de verificar el estado.</div>
 <dl><dt>Acta</dt><dd>{html.escape(caso.actas[0])}</dd>
 <dt>Dominio</dt><dd>{html.escape(caso.patente)}</dd>
 <dt>Resultado observado</dt><dd>{html.escape(resultado)}</dd>
 <dt>Fecha UTC</dt><dd>{html.escape(fecha)}</dd></dl>
 <img alt="Captura de la página del portal" src="data:image/png;base64,{imagen}">
-<p><small>Archivo generado localmente. El contenido refleja la pantalla capturada y no sustituye el acuse oficial si el portal lo emite.</small></p>
+<p><small>La imagen reproduce la pantalla del portal observada al cerrar el trámite.</small></p>
 </html>"""
     browser = None
     temporal = ruta / f".respaldo-portal-{uuid4().hex}.tmp"
