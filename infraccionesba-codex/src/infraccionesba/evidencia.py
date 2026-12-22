@@ -1,5 +1,5 @@
 """Evidencia privada y sin datos de acceso para el flujo de descargo."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import base64
 import html
 import hashlib
@@ -99,7 +99,9 @@ def generar_pdf_respaldo(browser_type, pagina, caso, resultado, ruta, canal="chr
     if not isinstance(captura, bytes) or not captura.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("PDF_CAPTURA_PORTAL_INVALIDA")
     imagen = base64.b64encode(captura).decode("ascii")
-    fecha = datetime.now(timezone.utc).isoformat()
+    hora_argentina = timezone(timedelta(hours=-3), "ART")
+    fecha = datetime.now(hora_argentina).strftime(
+        "%d/%m/%Y %H:%M:%S")
     documento = f"""<!doctype html><html lang="es"><meta charset="utf-8">
 <title>Resultado del trámite · InfraccionesBA</title>
 <style>@page{{size:A4;margin:14mm}}body{{font:12px Arial,sans-serif;color:#18343c}}
@@ -112,7 +114,7 @@ max-height:235mm;object-fit:contain}}small{{color:#52666c}}</style>
 <dl><dt>Acta</dt><dd>{html.escape(caso.actas[0])}</dd>
 <dt>Dominio</dt><dd>{html.escape(caso.patente)}</dd>
 <dt>Resultado observado</dt><dd>{html.escape(resultado)}</dd>
-<dt>Fecha UTC</dt><dd>{html.escape(fecha)}</dd></dl>
+<dt>Fecha (Argentina)</dt><dd>{html.escape(fecha)}</dd></dl>
 <img alt="Captura de la página del portal" src="data:image/png;base64,{imagen}">
 <p><small>La imagen reproduce la pantalla del portal observada al cerrar el trámite.</small></p>
 </html>"""
@@ -134,7 +136,7 @@ max-height:235mm;object-fit:contain}}small{{color:#52666c}}</style>
         except OSError:
             pass
         return {"archivo": destino.name, "sha256": hashlib.sha256(datos).hexdigest(),
-                "bytes": len(datos), "fecha_utc": fecha}
+                "bytes": len(datos), "fecha_argentina": fecha}
     except ValueError:
         raise
     except Exception as exc:

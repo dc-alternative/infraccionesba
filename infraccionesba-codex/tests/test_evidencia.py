@@ -13,21 +13,25 @@ class EvidenciaTest(unittest.TestCase):
     def test_genera_pdf_de_respaldo_verificado_y_privado(self):
         with tempfile.TemporaryDirectory() as temp:
             class Page:
+                content = ""
                 def screenshot(self, **_kwargs):
                     return b"\x89PNG\r\n\x1a\nfixture"
-                def set_content(self, _html, **_kwargs):
-                    pass
+                def set_content(self, contenido, **_kwargs):
+                    self.content = contenido
                 def pdf(self, **_kwargs):
                     return b"%PDF-1.7\nrespaldo\n%%EOF\n"
             class Browser:
+                def __init__(self):
+                    self.page = Page()
                 def new_page(self):
-                    return Page()
+                    return self.page
                 def close(self):
                     pass
             class BrowserType:
                 def launch(self, **kwargs):
                     self.kwargs = kwargs
-                    return Browser()
+                    self.browser = Browser()
+                    return self.browser
             browser_type = BrowserType()
             caso = Caso("C1", "AA000AA", "12345678", "00112233445", "M",
                         ("01-001",), "MOTIVO", ("D", "I", "C"), True,
@@ -37,10 +41,15 @@ class EvidenciaTest(unittest.TestCase):
             archivo = Path(temp) / "evidencia" / "AA000AA_01-001_123.45.pdf"
             self.assertTrue(archivo.is_file())
             self.assertEqual(meta["archivo"], archivo.name)
+            self.assertRegex(meta["fecha_argentina"],
+                             r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}")
             self.assertEqual(archivo.read_bytes()[:5], b"%PDF-")
             self.assertEqual(meta["sha256"], __import__("hashlib").sha256(
                 archivo.read_bytes()).hexdigest())
             self.assertTrue(browser_type.kwargs["headless"])
+            self.assertRegex(browser_type.browser.page.content,
+                              r"Fecha \(Argentina\)</dt><dd>\d{2}/\d{2}/\d{4} "
+                              r"\d{2}:\d{2}:\d{2}</dd>")
 
     def test_no_genera_pdf_si_estado_no_esta_verificado(self):
         browser_type = MagicMock()

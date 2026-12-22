@@ -86,7 +86,7 @@ de presentación, sin confundirlo con la resolución jurídica.
 
 ## Manifiesto mínimo de evidencia
 
-La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce un PDF con nombre `{DOMINIO}_{ACTA}_{TOTAL}.pdf`, la pantalla completa y la conciliación básica, siguiendo la acción de imprimir y guardar como PDF vista en el video. El panel valida la huella y ofrece el archivo mediante autenticación. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. La E2E debe comprobar que la impresión final refleja el estado posterior a la confirmación.
+La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce un PDF con nombre `{DOMINIO}_{ACTA}_{TOTAL}.pdf`, la hora visible de Argentina, la pantalla completa y la conciliación básica, siguiendo la acción de imprimir y guardar como PDF vista en el video. El panel valida la huella y ofrece el archivo mediante autenticación. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. La E2E debe comprobar que la impresión final refleja el estado posterior a la confirmación.
 
 ## Validación pendiente antes de usar el caso real
 

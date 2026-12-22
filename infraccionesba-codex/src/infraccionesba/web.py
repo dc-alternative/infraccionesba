@@ -304,7 +304,7 @@ def respaldo_pdf_acta(caso_id, acta):
     if valido:
         return {"estado": "GENERADO", "archivo":
                 f"/api/evidencia/{referencia}/{nombre}",
-                "fecha": str(meta.get("fecha_utc", ""))}
+                "fecha": str(meta.get("fecha_argentina", ""))}
     return {"estado": "PENDIENTE", "motivo": str(evento.get("resultado", "PDF pendiente"))}
 
 
