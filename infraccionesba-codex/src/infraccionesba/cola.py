@@ -14,7 +14,7 @@ def importar(db, xlsx, drive_id="LOCAL"):
         raise ValueError("EXCEL_INVALIDO")
     casos = leer_casos(xlsx)
     con = sqlite3.connect(db, timeout=15)
-    nuevos = bloqueados = repetidos = 0
+    nuevos = bloqueados = repetidos = cambios = 0
     try:
         with con:
             con.execute("""CREATE TABLE IF NOT EXISTS trabajos (
@@ -22,24 +22,48 @@ def importar(db, xlsx, drive_id="LOCAL"):
                 estado TEXT NOT NULL, codigo TEXT NOT NULL, huella TEXT NOT NULL,
                 fuente TEXT NOT NULL, actualizado TEXT DEFAULT CURRENT_TIMESTAMP
             )""")
+            actuales = set()
             for caso in casos:
                 errores = caso.errores()
+                if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
+                        or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
+                    errores = (*errores, "DATOS_PRODUCCION_INCOMPLETOS")
                 estado, codigo = ("BLOQUEADO", errores[0]) if errores else ("PENDIENTE", "VALIDADO")
                 for acta in caso.actas or (f"FILA-{caso.id_caso}",):
-                    datos = (caso.id_caso, caso.patente, acta, caso.motivo,
-                             caso.adjuntos, caso.autorizado)
+                    actuales.add((caso.id_caso, acta))
+                    datos = (caso.id_caso, caso.patente, caso.actas, caso.motivo,
+                             caso.adjuntos, caso.autorizado, caso.causas_esperadas_portal,
+                             caso.deuda_objetivo, caso.cantidad_causas_objetivo)
                     huella = hashlib.sha256(
                         json.dumps(datos, ensure_ascii=True).encode()).hexdigest()
-                    cursor = con.execute("""INSERT OR IGNORE INTO trabajos
-                        (acta,caso,patente,estado,codigo,huella,fuente)
-                        VALUES(?,?,?,?,?,?,?)""",
-                        (acta, caso.id_caso, caso.patente, estado, codigo, huella, drive_id))
-                    if cursor.rowcount:
+                    anterior = con.execute(
+                        "SELECT caso,huella,fuente FROM trabajos WHERE acta=?", (acta,)
+                    ).fetchone()
+                    if anterior is None:
+                        con.execute("""INSERT INTO trabajos
+                            (acta,caso,patente,estado,codigo,huella,fuente)
+                            VALUES(?,?,?,?,?,?,?)""",
+                            (acta, caso.id_caso, caso.patente, estado, codigo, huella, drive_id))
                         nuevos += estado == "PENDIENTE"
                         bloqueados += estado == "BLOQUEADO"
-                    else:
+                    elif anterior == (caso.id_caso, huella, drive_id):
                         repetidos += 1
-        return {"importados": nuevos, "bloqueados": bloqueados, "duplicados": repetidos}
+                    else:
+                        con.execute("""UPDATE trabajos SET estado='BLOQUEADO',
+                            codigo='FILA_CAMBIO_REQUIERE_REAPROBACION',huella=?,fuente=?,
+                            actualizado=CURRENT_TIMESTAMP WHERE acta=?""",
+                            (huella, drive_id, acta))
+                        cambios += 1
+            anteriores = con.execute(
+                "SELECT acta,caso FROM trabajos WHERE fuente=?", (drive_id,)).fetchall()
+            for acta, caso_id in anteriores:
+                if (caso_id, acta) not in actuales:
+                    con.execute("""UPDATE trabajos SET estado='BLOQUEADO',
+                        codigo='ACTA_RETIRADA_REQUIERE_REVISION',actualizado=CURRENT_TIMESTAMP
+                        WHERE acta=? AND fuente=?""", (acta, drive_id))
+                    cambios += 1
+        return {"importados": nuevos, "bloqueados": bloqueados,
+                "duplicados": repetidos, "cambios_requieren_revision": cambios}
     finally:
         con.close()
 

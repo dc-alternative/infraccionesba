@@ -12,6 +12,36 @@ Si Python está aislado y ya tiene openpyxl, podés cargar el código local así
 python -B -c "import sys,unittest;sys.path.insert(0,'src');unittest.main(module=None,argv=['test','discover','-s','tests','-v'])"
 ```
 
+## Cobertura de flujos de entrada y preparación
+
+Las pruebas automatizadas cubren lectura del contrato de producción, conteo
+de actas y suma de deuda objetivo, bloqueo de adjuntos/campos incompletos,
+deduplicación y bloqueo ante cambios o retiro de actas en una fuente ya
+importada. También hay fixtures Drive para paginación, archivo dentro/fuera de
+la carpeta autorizada, descarga atómica, sincronización idempotente y errores
+del panel con/sin autenticación. Los ensayos sintéticos del ciclo de archivos
+convierten un PDF de dos páginas, mantienen intactos los originales y verifican
+las huellas de los tres documentos.
+
+La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
+inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
+No es prueba de una presentación real.
+
+## Flujos todavía no verificados de extremo a extremo
+
+- Descarga de adjuntos referenciados desde Drive y resolución de IDs a los tres
+  tipos de documento. El sincronizador actual descarga el Excel, pero aún no
+  descarga sus adjuntos.
+- Automatización real de selección, carga de los tres documentos y las dos
+  confirmaciones. El adaptador se detiene antes del envío.
+- Navegador Playwright/Edge, sesión RENAPER y cambios de DOM del portal. Playwright
+  y credenciales Drive no están instalados/configurados en este entorno.
+- Construcción y arranque de la imagen Docker. Docker no está instalado aquí.
+
+La falta de estas pruebas impide afirmar seguridad total o preparación para
+presentar trámites automáticamente. No usar un caso real como sustituto de los
+ensayos simulados pendientes.
+
 ## Prueba manual de reinicio
 
 Elegí una carpeta nueva para cada ensayo independiente. Las dos ejecuciones

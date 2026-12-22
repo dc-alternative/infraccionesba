@@ -76,6 +76,7 @@ def descargar(servicio, file_id, carpeta, max_bytes=50_000_000):
             os.fsync(temporal.fileno())
             if temporal.tell() != size:
                 raise ValueError("DRIVE_DESCARGA_INCOMPLETA")
+            temporal.close()
             os.replace(temporal.name, destino)
         except Exception:
             Path(temporal.name).unlink(missing_ok=True)

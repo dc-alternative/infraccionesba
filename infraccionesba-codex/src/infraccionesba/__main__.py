@@ -76,6 +76,10 @@ def main() -> None:
                 caso = seleccionar_acceso(args.excel, identificador)
             if args.preparar and (len(caso.actas) != 1 or not caso.patente):
                 parser.error("La preparación requiere una sola acta y su patente.")
+            if args.preparar and (not caso.causas_esperadas_portal or not caso.deuda_objetivo
+                                  or not caso.cantidad_causas_objetivo
+                                  or len(caso.adjuntos) != 3):
+                parser.error("La preparación requiere conteos, deuda objetivo y tres adjuntos.")
             archivos = ()
             if args.preparar and (caso.adjuntos or args.formato):
                 from .adjuntos import preparar_archivos

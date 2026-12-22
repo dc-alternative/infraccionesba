@@ -56,7 +56,15 @@ def comprobar_apartado(pagina, caso, multas):
 
 
 def preparar(pagina, caso, multas, archivos=()):
-    if bool(archivos) != bool(caso.adjuntos):
+    if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
+            or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
+        raise ValueError("DATOS_PRODUCCION_INCOMPLETOS")
+    if len(caso.actas) != 1:
+        raise ValueError("PREPARACION_ADMITE_UNA_ACTA")
+    from .consulta import validar_seleccion
+    if not validar_seleccion(caso, multas).startswith("Coinciden"):
+        raise ValueError("SELECCION_EXCEL_NO_COINCIDE")
+    if not archivos:
         raise ValueError("ADJUNTOS_NO_PREPARADOS")
     for archivo in archivos:
         archivo.verificar()

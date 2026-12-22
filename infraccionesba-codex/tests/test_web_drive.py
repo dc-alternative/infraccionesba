@@ -1,15 +1,19 @@
 import os
+import sys
 import tempfile
+import types
 import unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from fastapi.security import HTTPBasicCredentials
+from fastapi.testclient import TestClient
 from fastapi import HTTPException
 from infraccionesba import web, drive
 from infraccionesba.sincronizacion import sincronizar
 from infraccionesba.cola import importar, listar
+from infraccionesba.excel import CAMPOS_PRODUCCION
 from openpyxl import Workbook
 
 
@@ -46,10 +50,10 @@ class WebTest(unittest.TestCase):
             book = Workbook()
             sheet = book.active
             sheet.title = "Casos"
-            sheet.append(("id_caso","patente","dni","numero_tramite","sexo",
-                          "actas","motivo","adjuntos","autorizado"))
+            sheet.append(CAMPOS_PRODUCCION)
             sheet.append(("C1","AA000AA","12345678","00112233445","M",
-                          "A1","MOTIVO", "D1.jpg","SI"))
+                          "A1","MOTIVO", "","SI","1","123.45","1",
+                          "drive-descargo","drive-dni","drive-cedula"))
             book.save(xlsx)
             book.close()
             self.assertEqual(importar(db,xlsx,"drive-file-0001")["importados"],1)
@@ -59,6 +63,47 @@ class WebTest(unittest.TestCase):
                 columnas = [r[1] for r in con.execute("PRAGMA table_info(trabajos)")]
             self.assertNotIn("dni",columnas)
             self.assertNotIn("numero_tramite",columnas)
+
+    def test_import_blocks_legacy_row_without_production_controls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); xlsx=root/"old.xlsx"; db=root/"queue.sqlite"
+            book=Workbook(); sheet=book.active; sheet.title="Casos"
+            sheet.append(("id_caso","patente","dni","numero_tramite","sexo",
+                          "actas","motivo","adjuntos","autorizado"))
+            sheet.append(("C1","AA000AA","12345678","00112233445","M",
+                          "A1","MOTIVO","one.jpg","SI"))
+            book.save(xlsx); book.close()
+            result=importar(db,xlsx,"drive-file-0001")
+            self.assertEqual(result["bloqueados"],1)
+            self.assertEqual(listar(db)[0]["codigo"],"DATOS_PRODUCCION_INCOMPLETOS")
+
+    def test_import_blocks_changed_or_removed_actas(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); xlsx=root/"input.xlsx"; db=root/"queue.sqlite"
+            def save(actas,deuda):
+                book=Workbook(); sheet=book.active; sheet.title="Casos"
+                sheet.append(CAMPOS_PRODUCCION)
+                sheet.append(("C1","AA000AA","12345678","00112233445","M",
+                              ";".join(actas),"MOTIVO","","SI","2",deuda,str(len(actas)),
+                              "drive-descargo","drive-dni","drive-cedula"))
+                book.save(xlsx); book.close()
+            save(("A1","A2"),"200.00")
+            self.assertEqual(importar(db,xlsx,"drive-file-0001")["importados"],2)
+            save(("A1",),"100.00")
+            result=importar(db,xlsx,"drive-file-0001")
+            self.assertEqual(result["cambios_requieren_revision"],2)
+            estados={r["acta"]:r["codigo"] for r in listar(db)}
+            self.assertEqual(estados["A1"],"FILA_CAMBIO_REQUIERE_REAPROBACION")
+            self.assertEqual(estados["A2"],"ACTA_RETIRADA_REQUIERE_REVISION")
+
+    def test_import_missing_drive_index_returns_not_found(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch.dict(os.environ, {"WEB_USER": "qa", "WEB_PASSWORD": "long-secret"}), \
+             patch.object(web, "DB", Path(temp) / "missing.sqlite"), \
+             TestClient(web.app) as client:
+            response = client.post("/api/cola/importar?file_id=drive-file-0001",
+                                   auth=("qa", "long-secret"))
+            self.assertEqual(response.status_code, 404)
 
 
 class DriveTest(unittest.TestCase):
@@ -86,6 +131,28 @@ class DriveTest(unittest.TestCase):
                     ValueError, "DRIVE_ARCHIVO_INVALIDO"):
                 drive.descargar(service, "file-00000001", temp)
         service.files().get_media.assert_not_called()
+
+    def test_download_authorized_file_atomically(self):
+        payload=b"fictitious spreadsheet bytes"
+        service=MagicMock()
+        service.files().get.return_value.execute.return_value={
+            "id":"file-00000001","name":"source.xlsx",
+            "mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size":str(len(payload)),"parents":["folder-000001"]}
+        service.files().get_media.return_value=object()
+        http=types.ModuleType("googleapiclient.http")
+        class Downloader:
+            def __init__(self,stream,request,chunksize): self.stream=stream
+            def next_chunk(self): self.stream.write(payload); return None,True
+        http.MediaIoBaseDownload=Downloader
+        with patch.dict(os.environ,{"DRIVE_FOLDER_ID":"folder-000001"}), \
+             patch.dict(sys.modules,{"googleapiclient":types.ModuleType("googleapiclient"),
+                                     "googleapiclient.http":http}):
+            with tempfile.TemporaryDirectory() as temp:
+                ruta,meta=drive.descargar(service,"file-00000001",temp)
+                self.assertEqual(ruta.read_bytes(),payload)
+                self.assertEqual(meta["id"],"file-00000001")
+                self.assertEqual(list(Path(temp).iterdir()),[ruta])
 
     def test_sync_is_idempotent_and_detects_change(self):
         with tempfile.TemporaryDirectory() as temp:

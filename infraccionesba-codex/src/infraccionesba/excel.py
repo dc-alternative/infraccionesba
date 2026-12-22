@@ -1,4 +1,5 @@
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 import re
 from openpyxl import load_workbook
 from .domain import Caso
@@ -68,8 +69,14 @@ def leer_casos(path: Path) -> list[Caso]:
             if esperadas and (not esperadas.isdigit() or int(esperadas) < len(lista("actas"))):
                 raise ValueError(f"CAUSAS_PORTAL_INVALIDAS fila {numero}")
             deuda = valores["deuda_objetivo"]
-            if deuda and not re.fullmatch(r"\d+(?:\.\d{2})?", deuda):
-                raise ValueError(f"DEUDA_OBJETIVO_INVALIDA fila {numero}")
+            if deuda:
+                try:
+                    valida_deuda = (bool(re.fullmatch(r"\d+(?:\.\d{2})?", deuda))
+                                    and Decimal(deuda) > 0)
+                except InvalidOperation:
+                    valida_deuda = False
+                if not valida_deuda:
+                    raise ValueError(f"DEUDA_OBJETIVO_INVALIDA fila {numero}")
             casos.append(Caso(
                 valores["id_caso"], valores["patente"].upper(), valores["dni"],
                 valores["numero_tramite"], valores["sexo"], lista("actas"),

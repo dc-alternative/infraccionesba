@@ -88,8 +88,15 @@ def api_cola():
 @app.post("/api/cola/importar", dependencies=[Depends(autenticar)])
 def api_importar_cola(file_id: str = Query(min_length=10, max_length=200)):
     from .cola import importar
+    if not DB.exists():
+        raise HTTPException(status_code=404, detail="Archivo no sincronizado")
     try:
         with closing(sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='drive_files'"
+            ).fetchone()
+            if not existe:
+                raise HTTPException(status_code=404, detail="Archivo no sincronizado")
             fila = con.execute(
                 "SELECT local_path FROM drive_files WHERE file_id=?", (file_id,)).fetchone()
         if not fila:
