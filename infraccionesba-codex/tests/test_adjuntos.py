@@ -77,4 +77,12 @@ class AdjuntosTest(unittest.TestCase):
         self.assertEqual(origen.read_bytes(), bytes_originales)
         with Image.open(destino) as imagen:
             imagen.verify()
-            self.assertLessEqual(max(imagen.size), 2200)
+            self.assertLessEqual(max(imagen.size), 1600)
+
+    @patch("infraccionesba.adjuntos.poppler")
+    @patch("infraccionesba.adjuntos.MAX_PAQUETE_PORTAL_BYTES", 1)
+    def test_paquete_demasiado_grande_se_rechaza_antes_de_publicarlo(self, poppler):
+        poppler.side_effect = self.render
+        with self.assertRaisesRegex(ValueError, "PAQUETE_SUPERA_LIMITE_PREVENTIVO"):
+            self.preparar()
+        self.assertEqual(list(self.salida.iterdir()), [])

@@ -177,3 +177,22 @@ verificar ese estado.
 Estas correcciones tienen cobertura unitaria. No se repitió el caso AF536FS y
 no se afirma una validación E2E real. Su estado de portal sigue requiriendo una
 consulta de solo lectura antes de cualquier reintento.
+
+## Verificación del 413 y preparación para reintento · 2026-12-22
+
+La consulta de solo lectura posterior al rechazo HTTP 413 encontró el acta
+AF536FS todavía en el listado, sin descargo en la pestaña de presentados y con
+la acción de descargo habilitada. Por eso el envío no quedó registrado y se
+puede considerar un reintento controlado después de volver a comprobar ese
+estado.
+
+Se redujo la resolución de las páginas PDF renderizadas a 1000 px y se añadió
+un límite preventivo agregado de 750.000 bytes para los cinco adjuntos. El
+paquete de AF536FS quedó en 657.050 bytes. Las páginas se revisaron visualmente
+y mantienen legibilidad. Las 92 pruebas automatizadas pasan. Estos cambios
+reducen el riesgo de otro 413, aunque solo la respuesta del portal puede
+confirmar si su límite efectivo queda satisfecho.
+
+El siguiente intento requiere otra consulta de solo lectura inmediatamente
+antes del envío. El resultado del 413 anterior permanece registrado como
+fallido y no debe confundirse con una presentación.

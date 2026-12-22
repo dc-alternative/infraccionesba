@@ -15,6 +15,9 @@ from PIL import Image
 from .lote import documentos
 
 
+MAX_PAQUETE_PORTAL_BYTES = 750_000
+
+
 @dataclass(frozen=True, repr=False)
 class Archivo:
     ruta: Path
@@ -66,7 +69,7 @@ def validar_jpg(ruta):
 
 
 def comprimir_jpeg(ruta, limite=480_000):
-    """Keeps a legible JPEG under the portal's observed 500 KB limit."""
+    """Keeps each page legible while leaving headroom for a multi-file upload."""
     ruta = Path(ruta)
     validar_jpg(ruta)
     if ruta.stat().st_size <= limite:
@@ -75,10 +78,10 @@ def comprimir_jpeg(ruta, limite=480_000):
         with Image.open(ruta) as fuente:
             fuente.load()
             imagen = fuente.convert("RGB")
-        for ancho in (2200, 2000, 1800, 1600, 1400):
+        for ancho in (1600, 1400, 1200, 1000):
             candidata = imagen.copy()
             candidata.thumbnail((ancho, ancho * 2), Image.Resampling.LANCZOS)
-            for calidad in (82, 78, 74, 70):
+            for calidad in (86, 82, 78, 74):
                 salida = BytesIO()
                 candidata.save(salida, format="JPEG", quality=calidad,
                                optimize=True, progressive=True)
@@ -95,7 +98,7 @@ def comprimir_jpeg(ruta, limite=480_000):
 
 
 def convertir(pdf, destino, prefijo, cantidad):
-    poppler("pdftoppm", "-jpeg", "-jpegopt", "quality=90", "-scale-to", "3508",
+    poppler("pdftoppm", "-jpeg", "-jpegopt", "quality=86", "-scale-to", "1000",
             pdf, destino / prefijo)
     por_numero = {}
     for imagen in destino.glob(f"{prefijo}-*.jpg"):
@@ -154,5 +157,9 @@ def preparar_archivos(base, caso, formato="jpg", salida=Path("var/adjuntos")):
                     firma = digest(copia)
             copia.rename(paquete / copia.name)
             resultado.append(Archivo(final / copia.name, firma, rol))
+        if (formato == "jpg"
+                and sum(archivo.stat().st_size for archivo in paquete.iterdir())
+                > MAX_PAQUETE_PORTAL_BYTES):
+            raise ValueError("PAQUETE_SUPERA_LIMITE_PREVENTIVO")
         paquete.rename(final)
     return tuple(resultado)
