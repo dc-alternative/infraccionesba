@@ -18,6 +18,44 @@ from openpyxl import Workbook
 
 
 class WebTest(unittest.TestCase):
+    def test_group_tracks_each_case_and_each_target_acta(self):
+        jobs=[
+            {"caso":"C1","acta":"A1","patente":"AA000AA","estado":"PENDIENTE",
+             "codigo":"VALIDADO","fuente":"drive-file-0001","actualizado":"2026-12-21 10:00"},
+            {"caso":"C1","acta":"A2","patente":"AA000AA","estado":"PENDIENTE",
+             "codigo":"VALIDADO","fuente":"drive-file-0001","actualizado":"2026-12-21 10:00"}]
+        ops=[{"caso":"C1","acta":"A1","estado":"PRESENTADO","actualizado":"2026-12-21 11:00"},
+             {"caso":"C2","acta":"B1","estado":"PROCESANDO","actualizado":"2026-12-21 11:05"}]
+        casos=web.agrupar_casos(jobs,ops)
+        c1=next(c for c in casos if c["id_caso"]=="C1")
+        c2=next(c for c in casos if c["id_caso"]=="C2")
+        self.assertEqual(c1["cantidad_actas"],2)
+        self.assertEqual(c1["estado"],"REVISAR")
+        self.assertEqual(c1["fases"][0]["estado"],"VALIDADO")
+        self.assertEqual(c1["fases"][2]["estado"],"REVISAR_ESTADOS_PARCIALES")
+        self.assertEqual(c1["fases"][3]["estado"],"NO_REGISTRADA")
+        self.assertEqual(c2["estado"],"PROCESANDO")
+
+    def test_case_tracking_api_lists_detail_and_404(self):
+        caso={"id_caso":"C1","dominio":"AA000AA","estado":"PENDIENTE",
+              "cantidad_actas":1,"actas":[{"acta":"A1","estado_cola":"PENDIENTE",
+              "estado_portal":"NO_INICIADO","estado":"PENDIENTE","codigo":"VALIDADO"}],
+              "fases":[{"nombre":"Adjuntos","estado":"PENDIENTE_INTEGRACION"}],
+              "fuentes_drive":1,"actualizado":"2026-12-21 11:00"}
+        with patch.dict(os.environ,{"WEB_USER":"qa","WEB_PASSWORD":"secret-long"}), \
+             patch.object(web,"casos_seguimiento",return_value=[caso]), TestClient(web.app) as client:
+            self.assertEqual(client.get("/api/casos",auth=("qa","secret-long")).json(),
+                             {"items":[caso]})
+            self.assertEqual(client.get("/api/casos/C1",auth=("qa","secret-long")).json(),caso)
+            self.assertEqual(client.get("/api/casos/MISSING",auth=("qa","secret-long")).status_code,404)
+            with patch.object(web,"registros",return_value=[]), \
+                 patch.object(web,"api_archivos_drive",return_value={"items":[]}):
+                page=web.inicio()
+            self.assertIn("Seguimiento por caso",page)
+            self.assertIn("Adjuntos",page)
+            self.assertIn("A1",page)
+            self.assertIn("no significa que se haya ejecutado",page)
+
     def test_auth_required(self):
         with patch.dict(os.environ, {"WEB_USER": "agent", "WEB_PASSWORD": "long-secret"}):
             web.autenticar(HTTPBasicCredentials(username="agent", password="long-secret"))

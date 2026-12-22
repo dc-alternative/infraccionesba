@@ -8,6 +8,10 @@ Poppler para preparación local. No ejecuta descargos en el portal, no carga
 documentos ni confirma formularios. El despliegue en Chile debe empezar como
 staging privado.
 
+El panel agrupa por caso y muestra cada acta objetivo, su estado en cola y el
+estado registrado por el worker. Las fases sin integración —adjuntos, portal y
+evidencia— se marcan como pendientes o no iniciadas, nunca como completadas.
+
 ## Prueba local y exportación
 
 En una máquina con Docker Desktop o Docker Engine, desde la carpeta del

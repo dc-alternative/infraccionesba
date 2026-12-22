@@ -141,7 +141,9 @@ contenedor sin root. El panel exige autenticación. No expongas el puerto sin
 HTTPS, protección CSRF, roles y auditoría. La interfaz no inicia aún el
 procesamiento de lotes.
 
-La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
+El panel agrupa el seguimiento por caso y desglosa sus actas objetivo. Las fases
+de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
+registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
 exportarla a un TAR con checksum y cargarla en el servidor está en
 [Empaquetado y despliegue](docs/06-despliegue.md). `EmpaquetarImagen.ps1`
 requiere Docker y crea la imagen `infraccionesba:0.1.0` dentro de `dist/`.
