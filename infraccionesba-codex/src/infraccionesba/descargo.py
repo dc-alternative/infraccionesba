@@ -50,6 +50,21 @@ def agregar(pagina, caso, multas):
     _accion_descargo_habilitada(pagina, caso, multas).click(timeout=4000)
 
 
+def seleccionar_o_reutilizar(pagina, caso, multas):
+    """No duplica una selección exacta que quedó pendiente en Descargos."""
+    verificar(pagina)
+    seleccion = pestana(pagina, 1)
+    if seleccion.count() == 1:
+        seleccion.click(timeout=5000)
+        return "SELECCION_REUTILIZADA"
+    if pestana(pagina, 0).count() != 1:
+        raise ValueError("ESTADO_DESCARGOS_AMBIGUO")
+    agregar(pagina, caso, multas)
+    seleccion.wait_for(timeout=5000)
+    seleccion.click(timeout=5000)
+    return "SELECCION_NUEVA"
+
+
 def comprobar_apartado(pagina, caso, multas):
     verificar(pagina)
     acta = objetivo(caso, multas)
@@ -66,7 +81,42 @@ def comprobar_apartado(pagina, caso, multas):
     return "REVISAR_SELECCION"
 
 
-def preparar(pagina, caso, multas, archivos=(), evidenciar=None):
+def texto_advierte_perdida_beneficio(texto):
+    normalizado = unicodedata.normalize("NFKD", texto).casefold()
+    sin_marcas = "".join(c for c in normalizado if not unicodedata.combining(c))
+    return all(palabra in sin_marcas for palabra in (
+        "rechazado", "perdera el beneficio", "pago voluntario"))
+
+
+def aceptar_advertencia_pago_voluntario(pagina):
+    verificar(pagina)
+    modal = pagina.locator(".modal:visible")
+    if modal.count() != 1 or not texto_advierte_perdida_beneficio(modal.inner_text()):
+        raise ValueError("ADVERTENCIA_PAGO_VOLUNTARIO_NO_CONFIRMADA")
+    boton = modal.get_by_role("button", name=re.compile(r"^\s*ACEPTAR\s*$", re.I))
+    if boton.count() != 1 or not boton.is_enabled():
+        raise ValueError("ACEPTAR_ADVERTENCIA_NO_DISPONIBLE")
+    boton.click(timeout=4000)
+    modal.wait_for(state="hidden", timeout=5000)
+
+
+def resolver_advertencia_pago_voluntario(pagina, caso, evidenciar=None,
+                                         confirmar_riesgo=None):
+    modal = pagina.locator(".modal:visible")
+    if not modal.count():
+        return False
+    if modal.count() != 1 or not texto_advierte_perdida_beneficio(modal.inner_text()):
+        raise ValueError("ADVERTENCIA_PORTAL_DESCONOCIDA")
+    if evidenciar:
+        evidenciar("03_advertencia_pago", "PERDIDA_BENEFICIO_PAGO_VOLUNTARIO", pagina)
+    if confirmar_riesgo is None:
+        raise ValueError("ADVERTENCIA_PAGO_VOLUNTARIO_REQUIERE_CONFIRMACION")
+    confirmar_riesgo(caso.actas[0])
+    aceptar_advertencia_pago_voluntario(pagina)
+    return True
+
+
+def preparar(pagina, caso, multas, archivos=(), evidenciar=None, confirmar_riesgo=None):
     if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
             or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
         raise ValueError("DATOS_PRODUCCION_INCOMPLETOS")
@@ -79,9 +129,7 @@ def preparar(pagina, caso, multas, archivos=(), evidenciar=None):
         raise ValueError("ADJUNTOS_NO_PREPARADOS")
     for archivo in archivos:
         archivo.verificar()
-    agregar(pagina, caso, multas)
-    verificar(pagina)
-    pestana(pagina, 1).click(timeout=5000)
+    seleccionar_o_reutilizar(pagina, caso, multas)
     resultado = comprobar_apartado(pagina, caso, multas)
     if resultado == "REVISAR_ADVERTENCIA":
         raise ValueError("ADVERTENCIA_PORTAL_REQUIERE_REVISION")
@@ -93,6 +141,7 @@ def preparar(pagina, caso, multas, archivos=(), evidenciar=None):
     if boton.count() != 1 or not boton.is_enabled():
         raise ValueError("INGRESAR_DESCARGO_NO_DISPONIBLE")
     boton.click(timeout=5000)
+    resolver_advertencia_pago_voluntario(pagina, caso, evidenciar, confirmar_riesgo)
     controles = pagina.locator('input[type="file"]')
     controles.first.wait_for(state="attached", timeout=5000)
     if evidenciar:

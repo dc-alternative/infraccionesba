@@ -22,6 +22,7 @@
 - [x] Probar orden, integridad y conversión de adjuntos con fixtures sintéticos.
 - [x] Implementar selección exacta, prevalidación, carga de tres archivos en el formulario y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
 - [x] Implementar flujo supervisado con vista previa de adjuntos y dos confirmaciones ligadas al acta exacta; sin token de operador, no se reserva ni se pulsa el primer botón.
+- [x] Verificar la advertencia del portal sobre pérdida del beneficio de pago voluntario y exigir autorización exacta antes de aceptarla. Reutilizar la acta si ya quedó en Descargos para recuperarse de una pausa.
 - [x] Persistir estados por acta y bloquear reenvíos; los resultados ambiguos quedan en revisión. La reconciliación real de estados ENVIANDO sigue pendiente.
 - [x] Generar PDF local de resultado tras confirmar el estado; validar archivo/huella y mostrarlo autenticado en el panel.
 - [ ] Exportar resultados por acta y recuperar actualizaciones tras conflicto de Excel.

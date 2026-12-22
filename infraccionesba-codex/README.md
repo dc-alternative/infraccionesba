@@ -107,9 +107,12 @@ Antes de cargar, la app vuelve a verificar la integridad y los roles de los tres
 archivos, muestra nombres, tamaños y hashes, y pide revisar visualmente su
 contenido, legibilidad, titular, dominio, acta, importe y autorización. Para
 continuar exige `CARGAR <acta>`. `--enviar` carga los tres adjuntos y se detiene
-antes del primer botón de confirmación. `--confirmar-final` habilita el flujo
-completo, que pide además `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la
-consola. Las frases son una aprobación explícita del operador, no una validación
+antes del primer botón de confirmación. Si el portal muestra la advertencia
+estándar sobre pérdida del beneficio de pago voluntario, la app la verifica y
+exige `ACEPTO_RIESGO <acta>` antes de cerrar esa ventana. `--confirmar-final`
+habilita el flujo completo, que pide además `ENVIAR <acta>` y luego
+`CONFIRMAR <acta>` en la consola. Las frases son una aprobación explícita del
+operador, no una validación
 automática del contenido jurídico de los documentos. El portal real aún debe
 validar formatos, límites, señales de carga y el acuse de presentación. Si aparece la constitución del
 Domicilio Vial Electrónico, el programa pausa y solicita revisión humana. No

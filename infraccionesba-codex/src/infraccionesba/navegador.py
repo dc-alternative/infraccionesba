@@ -68,7 +68,7 @@ def completar(pagina, caso, iniciar=False):
 
 
 def solicitar_confirmacion_operador(acta, accion, entrada=None):
-    if accion not in ("CARGAR", "ENVIAR", "CONFIRMAR"):
+    if accion not in ("CARGAR", "ENVIAR", "CONFIRMAR", "ACEPTO_RIESGO"):
         raise ValueError("ACCION_CONFIRMACION_INVALIDA")
     frase = f"{accion} {acta}"
     entrada = entrada or input
@@ -78,6 +78,9 @@ def solicitar_confirmacion_operador(acta, accion, entrada=None):
                    "Confirmá además que acta, importe y autorización son correctos. "),
         "ENVIAR": "Los tres archivos ya están cargados. ",
         "CONFIRMAR": "Revisá el mensaje de confirmación del portal. ",
+        "ACEPTO_RIESGO": ("El portal avisa que, si rechazan el descargo, se pierde el "
+                          "beneficio de pago voluntario. Esta autorización permite cerrar "
+                          "la advertencia y continuar. "),
     }
     try:
         respuesta = entrada(
@@ -162,7 +165,10 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                   caso.actas[0], captura=pagina)
                         evidenciar = lambda etapa, resultado, page: registrar(
                             evidencia, etapa, resultado, caso.actas[0], captura=page)
-                        estado = preparar(pagina, caso, multas, archivos, evidenciar)
+                        estado = preparar(
+                            pagina, caso, multas, archivos, evidenciar,
+                            confirmar_riesgo=lambda acta: solicitar_confirmacion_operador(
+                                acta, "ACEPTO_RIESGO"))
                         print(estado, flush=True)
                         if enviar:
                             fase = "ADJUNTAR_DOCUMENTOS"

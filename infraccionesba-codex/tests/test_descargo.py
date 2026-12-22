@@ -3,13 +3,16 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 import tempfile
 
 from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_archivos,
+                                     aceptar_advertencia_pago_voluntario,
                                      cancelar_segunda_confirmacion,
                                      agregar, comprobar_resultado, iniciar_confirmacion,
-                                     objetivo, preparar, verificar_elegibilidad)
+                                     objetivo, preparar, seleccionar_o_reutilizar,
+                                     resolver_advertencia_pago_voluntario,
+                                     texto_advierte_perdida_beneficio, verificar_elegibilidad)
 from infraccionesba.adjuntos import Archivo, digest
 from infraccionesba.domain import Acta, Caso
 from infraccionesba.navegador import solicitar_confirmacion_operador
@@ -49,6 +52,23 @@ class PruebaDescargo(unittest.TestCase):
                          "DESCARGO_HABILITADO")
         self.enlace.click.assert_not_called()
 
+    def test_reutiliza_acta_que_ya_quedo_en_descargos_sin_agregar_otra(self):
+        tab = MagicMock()
+        tab.count.return_value = 1
+        self.p.get_by_text.return_value = tab
+        with patch("infraccionesba.descargo.agregar") as agregar_mock:
+            self.assertEqual(seleccionar_o_reutilizar(self.p, self.caso, self.listado),
+                             "SELECCION_REUTILIZADA")
+        tab.click.assert_called_once_with(timeout=5000)
+        agregar_mock.assert_not_called()
+
+    def test_rechaza_estado_descargos_ambiguo(self):
+        tab = MagicMock()
+        tab.count.return_value = 0
+        self.p.get_by_text.return_value = tab
+        with self.assertRaisesRegex(ValueError, "ESTADO_DESCARGOS_AMBIGUO"):
+            seleccionar_o_reutilizar(self.p, self.caso, self.listado)
+
     def test_inhabilitada(self):
         self.enlace.count.return_value = 0
         with self.assertRaisesRegex(ValueError, "ACCION_NO_HABILITADA"):
@@ -56,6 +76,11 @@ class PruebaDescargo(unittest.TestCase):
         self.enlace.click.assert_not_called()
 
     def test_advertencia(self):
+        tab_0, tab_1 = MagicMock(), MagicMock()
+        tab_0.count.return_value = 1
+        tab_1.count.return_value = 0
+        self.p.get_by_text.side_effect = lambda texto, **_kwargs: (
+            tab_1 if "1" in getattr(texto, "pattern", "") else tab_0)
         filas = self.p.locator.return_value.locator.return_value
         filas.count.return_value = 1
         filas.get_by_text.return_value.count.return_value = 1
@@ -63,8 +88,68 @@ class PruebaDescargo(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ADVERTENCIA_PORTAL_REQUIERE_REVISION"):
             preparar(self.p, self.caso_produccion, self.listado_importes, self.archivos)
         self.enlace.click.assert_called_once()
-        self.p.get_by_text.return_value.click.assert_called_once()
+        tab_1.click.assert_called_once_with(timeout=5000)
         self.p.locator.return_value.click.assert_not_called()
+
+    def test_reconoce_advertencia_de_perdida_de_pago_voluntario(self):
+        texto = ("Al continuar con el ingreso y envío del descargo, y en caso de ser "
+                 "rechazado el mismo, se perderá el beneficio del pago voluntario.")
+        self.assertTrue(texto_advierte_perdida_beneficio(texto))
+        self.assertFalse(texto_advierte_perdida_beneficio(
+            "No se pudo adjuntar el documento. Vuelva a intentar."))
+
+    def test_no_acepta_modal_desconocido_ni_advertencia_sin_boton_unico(self):
+        modal = self.p.locator.return_value
+        modal.count.return_value = 1
+        modal.inner_text.return_value = "Aviso distinto"
+        with self.assertRaisesRegex(ValueError, "ADVERTENCIA_PAGO_VOLUNTARIO_NO_CONFIRMADA"):
+            aceptar_advertencia_pago_voluntario(self.p)
+        modal.get_by_role.assert_not_called()
+
+    def test_acepta_advertencia_solo_con_texto_conocido_y_boton_unico(self):
+        modal = self.p.locator.return_value
+        modal.count.return_value = 1
+        modal.inner_text.return_value = (
+            "Si es rechazado perderá el beneficio del pago voluntario")
+        button = modal.get_by_role.return_value
+        button.count.return_value = 1
+        button.is_enabled.return_value = True
+        aceptar_advertencia_pago_voluntario(self.p)
+        button.click.assert_called_once_with(timeout=4000)
+        modal.wait_for.assert_called_once_with(state="hidden", timeout=5000)
+
+    def test_advertencia_requiere_confirmacion_exacta_antes_de_aceptar(self):
+        modal = self.p.locator.return_value
+        modal.count.return_value = 1
+        modal.inner_text.return_value = (
+            "Si es rechazado perderá el beneficio del pago voluntario")
+        button = modal.get_by_role.return_value
+        button.count.return_value = 1
+        button.is_enabled.return_value = True
+        with self.assertRaisesRegex(ValueError, "ADVERTENCIA_PAGO_VOLUNTARIO_REQUIERE_CONFIRMACION"):
+            resolver_advertencia_pago_voluntario(self.p, self.caso)
+        button.click.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "CONFIRMACION_ACEPTO_RIESGO_NO_COINCIDE"):
+            resolver_advertencia_pago_voluntario(
+                self.p, self.caso,
+                confirmar_riesgo=lambda acta: solicitar_confirmacion_operador(
+                    acta, "ACEPTO_RIESGO", lambda _: "SI"))
+        button.click.assert_not_called()
+
+    def test_advertencia_estandar_se_cierra_solo_tras_confirmar_acta(self):
+        modal = self.p.locator.return_value
+        modal.count.return_value = 1
+        modal.inner_text.return_value = (
+            "Si es rechazado perderá el beneficio del pago voluntario")
+        button = modal.get_by_role.return_value
+        button.count.return_value = 1
+        button.is_enabled.return_value = True
+        aprobaciones = []
+        resultado = resolver_advertencia_pago_voluntario(
+            self.p, self.caso, confirmar_riesgo=lambda acta: aprobaciones.append(acta))
+        self.assertTrue(resultado)
+        self.assertEqual(aprobaciones, ["01-001"])
+        button.click.assert_called_once_with(timeout=4000)
 
     def test_preparar_bloquea_deuda_distinta_antes_de_seleccionar(self):
         caso=replace(self.caso_produccion,deuda_objetivo="124.00")
@@ -141,8 +226,11 @@ class PruebaDescargo(unittest.TestCase):
                                         lambda _: "ENVIAR 01-001")
         solicitar_confirmacion_operador("01-001", "CONFIRMAR",
                                         lambda _: "CONFIRMAR 01-001")
+        solicitar_confirmacion_operador("01-001", "ACEPTO_RIESGO",
+                                        lambda _: "ACEPTO_RIESGO 01-001")
         for accion, respuesta in (("ENVIAR", "ENVIAR 01-002"),
-                                  ("CONFIRMAR", "si")):
+                                  ("CONFIRMAR", "si"),
+                                  ("ACEPTO_RIESGO", "ACEPTO_RIESGO 01-002")):
             with self.assertRaisesRegex(ValueError, f"CONFIRMACION_{accion}_NO_COINCIDE"):
                 solicitar_confirmacion_operador("01-001", accion, lambda _: respuesta)
         with self.assertRaisesRegex(ValueError, "CONFIRMACION_CONFIRMAR_REQUIERE_OPERADOR"):

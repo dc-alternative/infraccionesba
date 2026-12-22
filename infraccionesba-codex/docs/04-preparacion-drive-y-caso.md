@@ -71,6 +71,13 @@ operador y no certifican automáticamente la suficiencia legal o visual del
 contenido. Si se cierra el navegador después del primer comando, no hay envío ni
 reserva de acta en SQLite.
 
+Si el portal muestra la advertencia estándar de que un descargo rechazado
+implica perder el beneficio del pago voluntario, el programa comprueba ese
+texto y solicita `ACEPTO_RIESGO <acta>` antes de aceptar la advertencia. Una
+respuesta ausente o distinta deja el descargo sin archivos cargados. Si la
+acta ya está en Descargos por una pausa anterior, se valida y reutiliza para
+evitar duplicar la selección.
+
 ## Manifiesto mínimo de evidencia
 
 La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce `respaldo-portal.pdf` con la pantalla completa y la conciliación básica, siguiendo la acción de imprimir y guardar como PDF vista en el video. El panel valida la huella y ofrece el archivo mediante autenticación. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. La E2E debe comprobar que la impresión final refleja el estado posterior a la confirmación.

@@ -58,6 +58,8 @@ de avance o resultado oculta el diagnóstico antiguo.
   tienen pruebas simuladas. La E2E real todavía debe comprobar que el PDF
   captura la página de resultado posterior a la confirmación que muestra el
   video al elegir Imprimir y Guardar como PDF.
+- Advertencia de pérdida del beneficio, confirmación exacta del operador y
+  recuperación de una acta que ya quedó en Descargos tienen pruebas simuladas.
 - Sesión y consulta de listado RENAPER se validaron con un caso real en modo
   solo lectura. Pantalla de Domicilio Vial Electrónico, formatos/límites de
   carga, señales de carga y cambios de DOM del descargo siguen pendientes.
