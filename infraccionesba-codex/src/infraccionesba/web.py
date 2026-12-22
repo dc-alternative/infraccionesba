@@ -295,18 +295,17 @@ def inicio():
         search = html.escape((caso["id_caso"] + " " + caso["dominio"] + " " +
                               " ".join(a["acta"] for a in caso["actas"])).lower(), quote=True)
         return f"""<article class="case-card" data-search="{search}">
-<header class="case-heading"><div><span class="eyebrow">CASO</span><h2>{html.escape(caso['id_caso'])}</h2>
-<p class="domain">Dominio <strong>{html.escape(caso['dominio'] or '—')}</strong></p></div>
-<div class="case-status"><span class="eyebrow">ESTADO GENERAL</span>{chip(caso['estado'])}
-<small>Actualizado {html.escape(caso['actualizado'] or 'sin fecha')}</small></div></header>
+<header class="case-heading"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
+<h2>{html.escape(caso['dominio'] or 'Dominio sin informar')}</h2><p class="domain">{len(caso['actas'])} actas seleccionadas para descargo</p></div>
+<div class="case-status">{chip(caso['estado'])}<small>Último cambio · {html.escape(caso['actualizado'] or 'sin fecha')}</small></div></header>
 <div class="case-facts"><div><span>Actas objetivo</span><strong>{caso['cantidad_actas']} / {html.escape(str(caso.get('cantidad_causas_objetivo') or '—'))}</strong></div>
 <div><span>Causas esperadas en portal</span><strong>{html.escape(str(caso.get('causas_esperadas_portal') or '—'))}</strong></div>
 <div><span>Deuda objetivo</span><strong>{html.escape(formato_importe(caso.get('deuda_objetivo')))}</strong></div>
 <div><span>Origen</span><strong>{'Drive' if caso['fuentes_drive'] else 'Local'}</strong></div></div>
-<section class="journey"><div class="section-heading"><div><span class="eyebrow">RECORRIDO</span>
-<h3>Avance del caso</h3></div><span class="subtle">Fases del proceso</span></div><ol class="phase-track">{phases}</ol></section>
-<section class="actas-section"><div class="section-heading"><div><span class="eyebrow">SELECCIÓN EXPLÍCITA</span>
-<h3>Actas incluidas en el encargo</h3></div><span class="actas-count">{len(caso['actas'])} actas objetivo</span></div>
+<section class="journey"><div class="section-heading"><div><span class="eyebrow">RECORRIDO DEL TRÁMITE</span>
+<h3>De la planilla al comprobante</h3></div><span class="subtle">Estado por etapa</span></div><ol class="phase-track">{phases}</ol></section>
+<section class="actas-section"><div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO INDIVIDUAL</span>
+<h3>Historial de cada acta</h3></div><span class="actas-count">Solo las actas seleccionadas</span></div>
 <div class="acta-grid">{''.join(actas)}</div></section></article>"""
 
     cards = "".join(case_card(caso) for caso in casos)
@@ -363,18 +362,67 @@ Validar Excel</button></li>""" for f in archivos)
 @keyframes arrive{{from{{opacity:0;transform:translateY(5px)}}to{{opacity:1;transform:translateY(0)}}}}@media(prefers-reduced-motion:reduce){{*,*::before,*::after{{animation-duration:.01ms!important;scroll-behavior:auto!important}}}}
 @media(max-width:760px){{.shell{{padding:21px 17px 42px}}.phase-track{{grid-template-columns:repeat(2,minmax(0,1fr))}}.phase:nth-child(2)::after{{display:none}}.case-facts{{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}.case-facts>div:nth-child(3){{padding-left:0;border-left:0}}}}
 @media(max-width:520px){{.topbar{{align-items:flex-start}}.metrics{{gap:8px}}.metric{{padding:12px}}.metric strong{{font-size:24px}}.metric small{{font-size:9px}}.listing-head,.section-heading{{align-items:stretch;flex-direction:column}}.search input{{width:100%}}.case-heading{{align-items:flex-start;padding:16px}}.case-facts,.journey,.actas-section{{padding-left:15px;padding-right:15px}}.case-facts span{{font-size:9px}}.case-facts strong{{font-size:11px}}.phase{{display:block;min-height:96px;padding:9px 8px 27px}}.phase-number{{margin-bottom:6px}}.phase>.chip{{left:8px}}.phase:not(:last-child)::after{{right:-9px}}.phase:nth-child(2)::after{{display:none}}.acta-grid{{grid-template-columns:1fr}}.acta-card{{padding:12px}}.event-body{{display:block}}.event-body time{{display:block;margin-top:2px}}.drive-item{{align-items:flex-start;flex-direction:column}}}}
-</style><div class="shell"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
+</style><style>
+:root{{--navy:#142c2d;--navy-2:#203b3b;--mint:#d8f3e8;--lime:#bce67b;--page:#f5f7f3;--line:#e2e8e1;--text:#1e3330;--sub:#74827b}}
+body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",system-ui,sans-serif}}
+.shell{{display:grid;grid-template-columns:244px minmax(0,1fr);gap:0;max-width:none;min-height:100vh;margin:0;padding:0}}
+.sidebar{{position:sticky;top:0;display:flex;height:100vh;flex-direction:column;padding:27px 18px;background:var(--navy);color:#fff}}
+.side-brand{{display:flex;align-items:center;gap:12px;padding:0 9px 34px}}.side-brand .brand-icon{{width:39px;height:39px;border-radius:12px;background:var(--lime);color:var(--navy)}}
+.side-brand .brand-name{{font-size:14px;letter-spacing:-.02em}}.side-brand .brand-sub{{color:#9cb0a8;font-size:10px}}
+.nav-caption{{margin:6px 11px 9px;color:#829b91;font-size:9px;font-weight:750;letter-spacing:.14em}}
+.side-nav{{display:grid;gap:5px}}.side-nav a{{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:9px;color:#bdcbc5;text-decoration:none;font-size:12px}}
+.side-nav a::before{{content:"";width:7px;height:7px;border:1.5px solid currentColor;border-radius:2px}}.side-nav a.active{{background:#294543;color:#fff}}.side-nav a.active::before{{background:var(--lime);border-color:var(--lime)}}
+.sidebar-foot{{margin-top:auto;padding:14px 12px;border:1px solid #35504a;border-radius:11px;color:#dce8e2;font-size:11px}}
+.sidebar-foot strong,.sidebar-foot span{{display:block}}.sidebar-foot span{{margin-top:4px;color:#9cb0a8;font-size:10px;line-height:1.4}}
+.workspace{{min-width:0;padding:25px clamp(22px,4vw,58px) 48px}}.topbar{{margin:0 0 38px;padding-bottom:17px;border-bottom:1px solid var(--line)}}
+.brand{{display:none}}.sync-btn{{border:0;border-radius:9px;background:var(--navy);color:#fff;padding:11px 15px;font-weight:650}}.sync-btn:hover{{background:#294543}}
+.intro{{margin-bottom:22px}}.intro .eyebrow{{color:#668274}}.intro h1{{font-size:clamp(30px,3vw,40px);letter-spacing:-.055em}}.intro p{{color:var(--sub);font-size:13px}}
+.demo-banner{{margin:0 0 19px;padding:10px 14px;border:1px solid #e7d8aa;border-radius:9px;font-size:11px}}.demo-banner>b{{width:20px;height:20px}}
+.metrics{{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:32px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 4px 16px #17362a08}}
+.metric{{min-height:83px;padding:14px 19px;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}}.metric:last-child{{border:0}}
+.metric span{{font-size:10px;font-weight:650;letter-spacing:.03em}}.metric strong{{font-size:26px}}.metric small{{font-size:10px}}
+.listing-head{{margin-bottom:10px}}.listing-head h2{{font-size:21px;letter-spacing:-.04em}}.listing-head p{{font-size:11px}}.eyebrow{{color:#819087;font-size:9px}}
+.search label{{font-size:10px}}.search input{{height:38px;border-color:#dbe3dc;border-radius:8px;font-size:12px}}
+.case-list{{gap:17px}}.case-card{{border:1px solid #dce5dc;border-radius:13px;box-shadow:0 5px 18px #16362b0a;animation:none}}
+.case-heading{{align-items:flex-start;padding:19px 22px 17px;border-bottom:1px solid var(--line)}}.case-identity .eyebrow{{color:#72877b}}
+.case-heading h2{{margin:5px 0 0;font-size:24px;letter-spacing:-.04em}}.case-heading .domain{{margin:4px 0 0;color:var(--sub)}}
+.case-status{{padding-top:2px}}.case-status small{{font-size:10px}}.chip{{padding:6px 10px;font-size:10px}}
+.case-facts{{padding:12px 22px;border:0;border-bottom:1px solid var(--line);background:#f8faf7}}
+.case-facts>div{{padding-left:15px}}.case-facts span{{font-size:9px;letter-spacing:.02em}}.case-facts strong{{font-size:12px}}
+.journey,.actas-section{{padding:17px 22px 19px}}.actas-section{{border-top:1px solid var(--line);background:#fff}}
+.section-heading{{margin-bottom:14px}}.section-heading h3{{font-size:16px;letter-spacing:-.035em}}.actas-count,.subtle{{font-size:10px}}
+.phase-track{{gap:0;counter-reset:stage}}.phase{{display:block;min-height:66px;padding:2px 12px 21px 0;border:0;border-radius:0;background:transparent}}
+.phase-number{{position:relative;width:25px;height:25px;margin-bottom:8px;border-radius:50%;background:#e8ede8;font-size:9px}}
+.phase:not(:last-child)::after{{top:12px;right:auto;left:28px;width:calc(100% - 28px);height:1px;background:#d7dfd8}}
+.phase-label strong{{font-size:11px}}.phase-label small{{max-width:210px;font-size:9px}}
+.phase>.chip{{left:0;bottom:0;padding:2px 7px;font-size:9px}}
+.acta-grid{{grid-template-columns:1fr;gap:0}}.acta-card{{display:grid;grid-template-columns:minmax(190px,.85fr) minmax(0,1.6fr);column-gap:22px;align-items:start;padding:14px 0;border:0;border-top:1px solid #edf1eb;border-radius:0;background:transparent}}
+.acta-title{{grid-column:1;grid-row:1;align-items:flex-start;flex-direction:column;gap:8px}}.acta-title h4{{font-size:13px;line-height:1.4}}
+.acta-badges{{grid-column:1;grid-row:2;display:grid;gap:5px;margin:10px 0 0;padding:0;border:0}}
+.acta-badges>span{{justify-content:space-between;font-size:10px}}.acta-card h5{{grid-column:2;grid-row:1;margin:0 0 11px;font-size:9px;letter-spacing:.1em}}
+.timeline{{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;padding:0}}
+.timeline::before{{display:none}}.event{{display:flex;min-height:51px;gap:8px;padding:9px 10px;border:1px solid #e4ebe3;border-radius:8px;background:#fff}}
+.event-dot{{width:9px;height:9px;margin-top:3px}}.event-body{{display:block}}.event-body strong{{display:block;font-size:10px}}.event-body time{{display:block;margin-top:3px;font-size:9px}}
+.event-empty{{grid-column:1/-1;padding:10px 12px;border:1px dashed #d7e0d8;border-radius:8px;font-size:10px}}
+.reason{{grid-column:1/-1;margin-top:9px}}.drive-section{{margin-top:24px;padding:17px 19px;border-color:var(--line);border-radius:12px;box-shadow:0 4px 16px #17362a08}}
+.drive-section h2{{font-size:15px}}.drive-section>p{{font-size:10px}}.drive-item{{padding:11px 12px;border:1px solid #e9eee8;border-radius:8px;background:#fff;font-size:11px}}
+.drive-item button{{border-color:#cfdbd0;border-radius:7px;padding:8px 11px;font-size:10px}}.footer-note{{font-size:10px}}
+@media(max-width:850px){{.shell{{grid-template-columns:68px minmax(0,1fr)}}.sidebar{{align-items:center;padding:20px 8px}}.side-brand{{padding:0 0 28px}}.side-brand>div:last-child,.nav-caption,.side-nav a span,.sidebar-foot{{display:none}}.side-nav a{{justify-content:center;width:44px;height:44px;padding:0;font-size:0}}.side-nav a::before{{width:9px;height:9px}}.workspace{{padding:22px 24px 40px}}}}
+@media(max-width:600px){{.shell{{display:block}}.sidebar{{position:static;width:100%;height:auto;flex-direction:row;justify-content:space-between;padding:10px 15px}}.side-brand{{padding:0}}.side-brand .brand-icon{{width:34px;height:34px}}.side-nav{{display:flex}}.side-nav a{{width:36px;height:36px}}.side-nav a:not(.active){{display:none}}.workspace{{padding:17px 15px 34px}}.topbar{{margin-bottom:25px}}.sync-btn{{padding:9px 10px;font-size:10px}}.metrics{{margin-bottom:24px}}.metric{{min-height:72px;padding:11px 9px}}.metric strong{{font-size:22px}}.metric small{{font-size:8px}}.metric span{{font-size:9px}}.listing-head,.section-heading{{align-items:stretch;flex-direction:column}}.search input{{width:100%}}.case-heading{{padding:16px}}.case-heading h2{{font-size:21px}}.case-facts{{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 15px}}.case-facts>div:nth-child(3){{padding-left:0;border-left:0}}.journey,.actas-section{{padding:15px}}.phase-track{{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}}.phase{{padding-right:3px}}.phase-label strong{{font-size:9px}}.phase-label small{{display:none}}.phase:not(:last-child)::after{{left:25px;width:calc(100% - 25px)}}.acta-card{{grid-template-columns:1fr;gap:11px}}.acta-title,.acta-badges,.acta-card h5,.timeline{{grid-column:1;grid-row:auto}}.acta-title{{flex-direction:row;align-items:center}}.acta-badges{{margin-top:0}}.timeline{{grid-template-columns:1fr}}.event{{min-height:auto}}.drive-item{{align-items:flex-start;flex-direction:column}}}}
+</style><div class="shell"><aside class="sidebar"><div class="side-brand"><div class="brand-icon" aria-hidden="true">IB</div><div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Panel de operación</small></div></div>
+<span class="nav-caption">GESTIÓN</span><nav class="side-nav" aria-label="Navegación"><a class="active" href="#cases-title"><span>Seguimiento</span></a><a href="#drive-title"><span>Excel en Drive</span></a></nav>
+<div class="sidebar-foot"><strong>Panel de seguimiento</strong><span>Los estados reflejan lo registrado para cada acta.</span></div></aside><main class="workspace"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
 <div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Centro de seguimiento</small></div></div>
 <form class="sync-form" method="post" action="/api/drive/sync"><button class="sync-btn" type="submit">Sincronizar Drive</button></form></header>
-{banner}<section class="intro"><h1>Seguimiento de casos</h1><p>Actas incluidas, transiciones registradas y etapas que todavía esperan integración.</p></section>
-<section class="metrics" aria-label="Resumen">{metric_html}</section><section aria-labelledby="cases-title">
+{banner}<section class="intro"><span class="eyebrow">OPERACIONES · DESCARGOS</span><h1>Seguimiento de casos</h1><p>Controlá qué actas están seleccionadas, qué cambió y qué queda por completar.</p></section>
+<section class="metrics" aria-label="Resumen">{metric_html}</section><section id="cases" aria-labelledby="cases-title">
 <div class="listing-head"><div><h2 id="cases-title">Casos en seguimiento</h2><p>El recorrido de cada acta se muestra dentro de su encargo.</p></div>
 <div class="search"><label for="search-case">Buscar caso, dominio o acta</label><input id="search-case" type="search" placeholder="Ej. DEMO-001 o ZZ000ZZ"></div></div>
 <p id="countline">{len(casos)} casos · {sum(c['cantidad_actas'] for c in casos)} actas objetivo</p>
 <div class="case-list">{cards or '<div class="empty">Todavía no hay casos importados para mostrar.</div>'}</div></section>
-<section class="drive-section"><h2>Excel en Drive</h2><p>La sincronización importa planillas. Los adjuntos referenciados aún no se descargan automáticamente.</p>
+<section class="drive-section" id="drive-title"><h2>Excel en Drive</h2><p>La sincronización importa planillas. Los adjuntos referenciados aún no se descargan automáticamente.</p>
 <ul class="drive-list">{excel_items or '<li class="empty">No hay Excel sincronizados.</li>'}</ul></section>
-<p class="footer-note">Panel de seguimiento. No envía descargos ni confirma acciones en el portal.</p></div>
+<p class="footer-note">Panel de seguimiento. No envía descargos ni confirma acciones en el portal.</p></main></div>
 <script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}
 document.getElementById('search-case').addEventListener('input',e=>{{const query=e.target.value.toLowerCase();let visible=0;document.querySelectorAll('.case-card').forEach(card=>{{card.hidden=!card.dataset.search.includes(query);if(!card.hidden)visible++}});document.getElementById('countline').textContent=visible+' casos visibles'}})</script>
 </html>"""
