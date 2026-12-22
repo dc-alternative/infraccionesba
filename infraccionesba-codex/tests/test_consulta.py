@@ -4,7 +4,7 @@ from pathlib import Path
 from dataclasses import replace
 from decimal import Decimal
 
-from infraccionesba.consulta import extraer, informe, validar_seleccion
+from infraccionesba.consulta import consultar, extraer, informe, validar_seleccion
 from infraccionesba.domain import Caso
 
 FILA = """N° de Acta: 01-010-0000001-1 Estado CUPÓN: Vencida
@@ -42,6 +42,20 @@ class ConsultaTest(unittest.TestCase):
                                ("Dominio", "Otro"), ("CON DEUDA", "NUEVO")]:
             with self.subTest(cambio=antes), self.assertRaises(ValueError):
                 extraer(LISTADO.replace(antes, despues))
+
+    def test_detecta_domicilio_vial_pendiente(self):
+        class Localizador:
+            def inner_text(self, timeout=None):
+                return "Constitución Obligatoria de Domicilio Vial Electrónico"
+
+        class Pagina:
+            url = "https://infraccionesba.gba.gob.ar/"
+
+            def locator(self, selector):
+                return Localizador()
+
+        with self.assertRaisesRegex(ValueError, "PORTAL_REQUIERE_DOMICILIO_VIAL"):
+            consultar(Pagina())
 
     def test_informe(self):
         with tempfile.TemporaryDirectory() as tmp:

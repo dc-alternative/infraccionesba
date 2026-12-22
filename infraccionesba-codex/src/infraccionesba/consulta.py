@@ -77,14 +77,22 @@ def validar_seleccion(caso, multas):
 
 
 def consultar(pagina):
-    pagina.wait_for_url("https://infraccionesba.gba.gob.ar/mi-web**",
-                        wait_until="domcontentloaded", timeout=30000)
     limite = monotonic() + 15
     while monotonic() < limite:
         url = urlsplit(pagina.url)
+        if (url.scheme, url.netloc, url.path.rstrip("/")) == (
+                "https", "infraccionesba.gba.gob.ar", ""):
+            try:
+                cuerpo = pagina.locator("body").inner_text(timeout=1000)
+            except Exception:
+                cuerpo = ""
+            if re.search(r"Constituci[oó]n Obligatoria de Domicilio Vial Electr[oó]nico",
+                         cuerpo, re.I):
+                raise ValueError("PORTAL_REQUIERE_DOMICILIO_VIAL")
         if (url.scheme, url.netloc, url.path.rstrip("/")) != (
                 "https", "infraccionesba.gba.gob.ar", "/mi-web"):
-            raise ValueError("ORIGEN_INESPERADO")
+            pagina.wait_for_timeout(500)
+            continue
         try:
             return extraer(pagina.locator("body").inner_text(timeout=3000))
         except ValueError:

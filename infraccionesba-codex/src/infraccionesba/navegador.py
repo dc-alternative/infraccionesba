@@ -81,12 +81,15 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
         try:
             contexto = navegador.new_context(accept_downloads=True)
             pagina = contexto.new_page()
+            fase = "INGRESO_PORTAL"
             try:
                 ingresar(pagina)
                 if caso:
+                    fase = "FORMULARIO_RENAPER"
                     completar(pagina, caso, iniciar)
                 if caso and iniciar:
                     from .consulta import consultar, informe
+                    fase = "CONSULTA_LISTADO"
                     multas = consultar(pagina)
                     ruta = informe(multas, caso)
                     from .store import Store
@@ -99,6 +102,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         store.cerrar()
                     print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
                     if preparar_acta:
+                        fase = "SELECCION_ACTA"
                         from .descargo import preparar
                         from .evidencia import carpeta, registrar
                         evidencia = carpeta(
@@ -111,6 +115,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         estado = preparar(pagina, caso, multas, archivos, evidenciar)
                         print(estado, flush=True)
                         if enviar:
+                            fase = "ADJUNTAR_DOCUMENTOS"
                             from .descargo import (adjuntar_archivos, iniciar_confirmacion,
                                                    aceptar_segunda_confirmacion,
                                                    comprobar_resultado)
@@ -127,11 +132,14 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                 raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
                             store.marcar(caso, {caso.actas[0]: Estado.ENVIANDO})
                             try:
+                                fase = "PRIMERA_CONFIRMACION"
                                 pendiente = iniciar_confirmacion(pagina)
                                 registrar(evidencia, "05_confirmacion_pendiente",
                                           "SEGUNDA_BARRERA_ABIERTA", caso.actas[0], archivos)
                                 if confirmar_final:
+                                    fase = "SEGUNDA_CONFIRMACION"
                                     aceptar_segunda_confirmacion(pagina, pendiente)
+                                    fase = "VERIFICAR_RESULTADO"
                                     resultado = comprobar_resultado(pagina, caso)
                                     registrar(evidencia, "06_resultado_portal", resultado,
                                               caso.actas[0], archivos, pagina)
@@ -153,8 +161,20 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:
                     print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
-            except (Error, ValueError):
-                print("Flujo detenido. Revisá la selección en Edge antes de repetir.", flush=True)
+            except (Error, ValueError) as exc:
+                codigo = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+                print(f"Flujo detenido en {fase} ({codigo}). Revisá Edge antes de repetir.",
+                      flush=True)
+                if caso and caso.actas:
+                    try:
+                        from .evidencia import carpeta, registrar
+                        destino = carpeta(
+                            Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia")),
+                            caso.id_caso, caso.actas[0])
+                        registrar(destino, "99_diagnostico", f"{fase}:{codigo}",
+                                  caso.actas[0], captura=pagina)
+                    except (Error, OSError, ValueError):
+                        pass
             while navegador.is_connected() and contexto.pages:
                 sleep(0.5)
         finally:
