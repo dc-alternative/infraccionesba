@@ -2,7 +2,7 @@
 
 ## Plantilla de entrada y preparación de producción
 
-La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos`. La guía de estructura Drive, adjuntos, evidencias y validaciones previas está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga por ID de Drive y la evidencia automática por fase siguen pendientes, por lo que esta plantilla no habilita por sí sola un trámite real.
+La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y columnas separadas para descargo, DNI y cédula. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive y el flujo real de carga/confirmaciones siguen pendientes, por lo que la plantilla no habilita por sí sola un trámite real.
 
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.

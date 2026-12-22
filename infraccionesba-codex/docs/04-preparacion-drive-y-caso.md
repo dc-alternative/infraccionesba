@@ -4,9 +4,9 @@
 
 La carpeta indicada para el contexto contiene un `Contexto_funcional.txt` vacío. La carpeta del caso real contiene tres imágenes JPEG. No se encontró un Excel ni un PDF de descargo. No se copió ningún documento personal al repositorio y no se inició sesión ni se interactuó con el trámite.
 
-La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Su contrato es la hoja `Casos` y los encabezados `id_caso`, `patente`, `dni`, `numero_tramite`, `sexo`, `actas`, `motivo`, `adjuntos`, `autorizado`. El lector busca encabezados dentro de las primeras 20 filas. En esta plantilla están en la fila 6. Los identificadores deben guardarse como texto, las listas se separan con punto y coma y se recomienda una sola acta por fila durante la prueba supervisada.
+La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Conserva los campos existentes y agrega `causas_esperadas_portal`, `deuda_objetivo`, `cantidad_causas_objetivo`, `adjunto_descargo`, `adjunto_dni` y `adjunto_cedula`. El lector busca encabezados dentro de las primeras 20 filas. En esta plantilla están en la fila 6. Los identificadores se guardan como texto, las listas de actas se separan con punto y coma, y la cantidad objetivo debe coincidir con el número de actas indicado. La deuda se expresa como importe ARS con punto decimal y dos decimales, sin separador de miles, por ejemplo `1234567.89`.
 
-En la integración Drive prevista, `adjuntos` debe contener IDs de archivo de Drive separados por punto y coma. El preparador local existente espera nombres simples de archivo dentro de `documentos/`. La descarga y resolución de referencias Drive a archivos locales todavía falta, así que no se deben confundir ambos modos ni asumir que el ciclo Drive-adjuntos está terminado. La importación/sincronización actual de Excel tampoco hace por sí sola esa descarga.
+Las columnas separadas de adjuntos deben señalar el escrito genérico de descargo, DNI y cédula del vehículo, en ese orden lógico. En Drive se ingresan IDs de archivo. El preparador local existente espera nombres simples de archivo dentro de `documentos/`. La descarga/resolución de referencias Drive a archivos locales todavía falta, así que no se debe asumir que el ciclo Drive-adjuntos está terminado. La importación/sincronización actual de Excel tampoco hace por sí sola esa descarga.
 
 ## Estructura de carpetas recomendada en Drive
 
@@ -40,10 +40,13 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 4. Comprobar que el conjunto incluye el escrito de descargo y los documentos identificatorios/requeridos por el procedimiento. No inferir que una foto es legible o que un documento cumple el requisito solo por su nombre.
 5. Preparar los archivos en orden, sin modificar los originales. Si se convierte un PDF a imágenes, revisar visualmente todas las páginas, legibilidad, orientación, firma y correspondencia con el caso. Guardar huellas de originales y derivados.
 6. Consultar el portal y reconciliar titular, patente, acta exacta y elegibilidad. Guardar evidencia de la consulta. Una coincidencia automática no reemplaza la revisión humana.
-7. Abrir la acción de descargo solo para el acta aprobada. Capturar la selección y la pantalla del formulario antes de cargar.
-8. Adjuntar cada documento y comprobar que el portal lo aceptó. Guardar evidencia de la lista de adjuntos.
-9. Detenerse ante advertencias, ambigüedad, cambios de fila o cualquier consecuencia relevante hasta revisión humana. El código actual no implementa carga/confirmación real ni debe marcar un caso como presentado.
-10. Si se completa una presentación autorizada en una etapa futura, guardar la confirmación/comprobante del portal y el PDF de evidencia por separado. Conciliar el estado y el identificador de recepción antes de informar éxito. No reintentar a ciegas ante un timeout.
+7. Abrir la acción de descargo solo para cada acta aprobada. Capturar selección, dominio y pantalla del formulario. Las actas fuera de la lista objetivo no se seleccionan ni reciben adjuntos.
+8. Adjuntar y verificar por separado descargo, DNI y cédula. Comprobar que el portal muestra los tres archivos esperados antes del primer botón de confirmación.
+9. Antes del primer clic, comparar en pantalla dominio, acta(s), total seleccionado y deuda objetivo contra la fila aprobada. Capturar la revisión. Cualquier diferencia bloquea la operación.
+10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
+11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
+
+La lógica actual aún no implementa el ciclo de carga y las dos confirmaciones reales. Esta secuencia es el requisito de aceptación para esa implementación, no una afirmación de que ya esté automatizada.
 
 ## Manifiesto mínimo de evidencia
 
@@ -55,6 +58,7 @@ El manifiesto debe registrar solo lo necesario para auditar el procesamiento: ID
 - Confirmar con el responsable del caso que la autorización cubre estas pruebas, los documentos y el entorno.
 - Obtener el Excel de entrada con estructura acordada y una sola fila de prueba, sin alterar los originales.
 - Confirmar cuáles archivos son descargo, DNI y cédula, que estén completos/legibles y que su uso y conversión estén aprobados. No se encontró PDF de descargo en la carpeta revisada.
+- Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta ya revisan estos dos datos cuando se completan.
 - Implementar descarga de adjuntos por ID de Drive, validaciones de archivos, captura/almacenamiento de evidencia y exportación de resultados.
 - Verificar límites de tamaño y formato aceptado por el portal. La observación anterior encontró requisito de imagen JPEG legible con nombre, firma y DNI, pero no confirmó el flujo de adjuntar ni sus límites.
 - Completar ensayo con datos ficticios y mock. Después, usar un caso real solo en un piloto supervisado, con revisión antes de cualquier envío.

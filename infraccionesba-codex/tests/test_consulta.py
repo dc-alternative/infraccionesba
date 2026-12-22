@@ -25,6 +25,16 @@ class ConsultaTest(unittest.TestCase):
         for ids in [(multas[1].acta,), ("INVÁLIDA",), tuple(m.acta for m in multas)]:
             self.assertIn("Revisar", validar_seleccion(replace(CASO, actas=ids), multas))
 
+    def test_compara_cantidad_y_deuda_objetivo(self):
+        multas = extraer(LISTADO)
+        objetivo = replace(CASO, causas_esperadas_portal="1", deuda_objetivo="123.45",
+                           cantidad_causas_objetivo="1")
+        self.assertIn("Coinciden", validar_seleccion(objetivo, multas))
+        self.assertIn("cantidad", validar_seleccion(
+            replace(objetivo, causas_esperadas_portal="2"), multas))
+        self.assertIn("deuda objetivo", validar_seleccion(
+            replace(objetivo, deuda_objetivo="246.90"), multas))
+
     def test_errores(self):
         for antes, despues in [("(2)", "(3)"), ("0000002", "0000001"),
                                ("123.45", "1.234,50"), ("123.45", "0.00"),

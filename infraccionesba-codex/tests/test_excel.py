@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from openpyxl import Workbook
-from infraccionesba.excel import CAMPOS, leer_casos
+from infraccionesba.excel import CAMPOS, CAMPOS_PRODUCCION, leer_casos
 
 
 class ExcelTest(unittest.TestCase):
@@ -57,3 +57,31 @@ class ExcelTest(unittest.TestCase):
         caso = leer_casos(self.path)[0]
         self.assertEqual(caso.dni, "00123456")
         self.assertEqual(caso.numero_tramite, "00001234567")
+
+    def test_estructura_produccion_agrupa_tres_adjuntos_y_objetivo(self):
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Casos"
+        sheet.append(CAMPOS_PRODUCCION)
+        sheet.append(("C1", "AA000AA", "00123456", "00001234567", "M",
+                      "A1;A2", "Motivo", "", "SI", "4", "1234.50", "2",
+                      "drive-descargo", "drive-dni", "drive-cedula"))
+        book.save(self.path)
+        book.close()
+        caso = leer_casos(self.path)[0]
+        self.assertEqual(caso.adjuntos, ("drive-descargo", "drive-dni", "drive-cedula"))
+        self.assertEqual(caso.cantidad_causas_objetivo, "2")
+        self.assertEqual(caso.deuda_objetivo, "1234.50")
+
+    def test_bloquea_cantidad_que_no_coincide_con_actas(self):
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Casos"
+        sheet.append(CAMPOS_PRODUCCION)
+        sheet.append(("C1", "AA000AA", "00123456", "00001234567", "M",
+                      "A1;A2", "Motivo", "", "SI", "4", "1234.50", "1",
+                      "drive-descargo", "drive-dni", "drive-cedula"))
+        book.save(self.path)
+        book.close()
+        with self.assertRaisesRegex(ValueError, "CANTIDAD_CAUSAS_NO_COINCIDE"):
+            leer_casos(self.path)

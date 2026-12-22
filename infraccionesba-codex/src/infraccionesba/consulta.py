@@ -65,6 +65,14 @@ def validar_seleccion(caso, multas):
             a not in por_id or por_id[a].dominio.upper() != caso.patente.upper()
             for a in caso.actas):
         return "Revisar. Hay actas ausentes o el dominio no coincide con el Excel."
+    del_dominio = [m for m in multas if m.dominio.upper() == caso.patente.upper()]
+    if (caso.causas_esperadas_portal
+            and len(del_dominio) != int(caso.causas_esperadas_portal)):
+        return "Revisar. La cantidad de causas visibles para el dominio no coincide con el Excel."
+    if caso.deuda_objetivo:
+        total_objetivo = sum((por_id[a].importe for a in caso.actas), Decimal("0"))
+        if total_objetivo != Decimal(caso.deuda_objetivo):
+            return "Revisar. La suma de las actas elegidas no coincide con la deuda objetivo."
     return f"Coinciden los identificadores y el dominio de {len(caso.actas)} actas del Excel."
 
 

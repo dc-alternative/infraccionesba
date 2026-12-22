@@ -23,6 +23,9 @@ class Caso:
     motivo: str = field(repr=False)
     adjuntos: tuple[str, ...] = field(repr=False)
     autorizado: bool = False
+    causas_esperadas_portal: str = ""
+    deuda_objetivo: str = ""
+    cantidad_causas_objetivo: str = ""
 
     def errores(self) -> tuple[str, ...]:
         errors = []

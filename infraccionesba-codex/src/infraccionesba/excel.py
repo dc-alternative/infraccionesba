@@ -1,9 +1,14 @@
 from pathlib import Path
+import re
 from openpyxl import load_workbook
 from .domain import Caso
 
 CAMPOS = ("id_caso", "patente", "dni", "numero_tramite", "sexo", "actas",
           "motivo", "adjuntos", "autorizado")
+CAMPOS_PRODUCCION = CAMPOS + (
+    "causas_esperadas_portal", "deuda_objetivo", "cantidad_causas_objetivo",
+    "adjunto_descargo", "adjunto_dni", "adjunto_cedula",
+)
 
 
 def leer_casos(path: Path) -> list[Caso]:
@@ -32,12 +37,13 @@ def leer_casos(path: Path) -> list[Caso]:
                 continue
             raw = {}
             cells = dict(zip(encabezado, fila))
-            for k in CAMPOS:
+            campos_entrada = tuple(k for k in CAMPOS_PRODUCCION if k in encabezado)
+            for k in campos_entrada:
                 cell = cells[k]
                 raw[k] = cell.value
                 if cell.value is not None and cell.data_type not in ("s", "inlineStr"):
                     raise ValueError(f"CELDAS_DEBEN_SER_TEXTO fila {numero} campo {k}")
-            valores = {k: (raw[k] or "").strip() for k in CAMPOS}
+            valores = {k: (raw.get(k) or "").strip() for k in CAMPOS_PRODUCCION}
             if valores["autorizado"].upper() not in ("SI", "NO"):
                 raise ValueError(f"AUTORIZACION_INVALIDA fila {numero}")
             def lista(k: str) -> tuple[str, ...]:
@@ -47,10 +53,28 @@ def leer_casos(path: Path) -> list[Caso]:
                 if not all(items) or len(set(items)) != len(items):
                     raise ValueError(f"LISTA_INVALIDA fila {numero} campo {k}")
                 return items
+            adjuntos_separados = tuple(valores[k] for k in (
+                "adjunto_descargo", "adjunto_dni", "adjunto_cedula"))
+            if any(adjuntos_separados):
+                if not all(adjuntos_separados) or valores["adjuntos"]:
+                    raise ValueError(f"ADJUNTOS_INCOMPLETOS fila {numero}")
+                adjuntos = adjuntos_separados
+            else:
+                adjuntos = lista("adjuntos")
+            objetivo = valores["cantidad_causas_objetivo"]
+            if objetivo and (not objetivo.isdigit() or int(objetivo) != len(lista("actas"))):
+                raise ValueError(f"CANTIDAD_CAUSAS_NO_COINCIDE fila {numero}")
+            esperadas = valores["causas_esperadas_portal"]
+            if esperadas and (not esperadas.isdigit() or int(esperadas) < len(lista("actas"))):
+                raise ValueError(f"CAUSAS_PORTAL_INVALIDAS fila {numero}")
+            deuda = valores["deuda_objetivo"]
+            if deuda and not re.fullmatch(r"\d+(?:\.\d{2})?", deuda):
+                raise ValueError(f"DEUDA_OBJETIVO_INVALIDA fila {numero}")
             casos.append(Caso(
                 valores["id_caso"], valores["patente"].upper(), valores["dni"],
                 valores["numero_tramite"], valores["sexo"], lista("actas"),
-                valores["motivo"], lista("adjuntos"), valores["autorizado"].upper() == "SI"
+                valores["motivo"], adjuntos, valores["autorizado"].upper() == "SI",
+                esperadas, deuda, objetivo
             ))
         if len({c.id_caso for c in casos}) != len(casos):
             raise ValueError("CASOS_DUPLICADOS")
