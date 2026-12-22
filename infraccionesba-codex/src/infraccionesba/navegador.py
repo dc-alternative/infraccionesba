@@ -67,16 +67,18 @@ def completar(pagina, caso, iniciar=False):
         pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
 
 
-def solicitar_confirmacion_final(acta, entrada=input):
-    frase = f"CONFIRMAR {acta}"
+def solicitar_confirmacion_operador(acta, accion, entrada=None):
+    if accion not in ("ENVIAR", "CONFIRMAR"):
+        raise ValueError("ACCION_CONFIRMACION_INVALIDA")
+    frase = f"{accion} {acta}"
+    entrada = entrada or input
     try:
         respuesta = entrada(
-            "La segunda confirmación presentará el descargo del acta "
-            f"{acta}. Escribí exactamente '{frase}' para continuar: ")
+            f"Escribí exactamente '{frase}' para autorizar esta etapa del acta: ")
     except EOFError as exc:
-        raise ValueError("CONFIRMACION_FINAL_REQUIERE_OPERADOR") from exc
+        raise ValueError(f"CONFIRMACION_{accion}_REQUIERE_OPERADOR") from exc
     if respuesta.strip() != frase:
-        raise ValueError("CONFIRMACION_FINAL_NO_COINCIDE")
+        raise ValueError(f"CONFIRMACION_{accion}_NO_COINCIDE")
 
 
 def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
@@ -128,30 +130,39 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         print(estado, flush=True)
                         if enviar:
                             fase = "ADJUNTAR_DOCUMENTOS"
-                            from .descargo import (adjuntar_archivos, iniciar_confirmacion,
-                                                   aceptar_segunda_confirmacion,
-                                                   comprobar_resultado)
-                            from .domain import Estado
-                            from .store import Store
+                            from .descargo import adjuntar_archivos
                             adjuntar_archivos(pagina, caso, archivos)
                             registrar(evidencia, "04_adjuntos_cargados", "VERIFICADOS",
                                       caso.actas[0], archivos, pagina)
-                            if confirmar_final:
-                                solicitar_confirmacion_final(caso.actas[0])
-                            store = Store(Path(os.environ.get(
-                                "INFRACCIONES_DB", "var/operacion.sqlite")))
-                            reservado = store.reservar(caso)
-                            if not reservado:
-                                store.cerrar()
-                                raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
-                            store.marcar(caso, {caso.actas[0]: Estado.ENVIANDO})
-                            try:
-                                fase = "PRIMERA_CONFIRMACION"
-                                pendiente = iniciar_confirmacion(pagina)
-                                registrar(evidencia, "05_confirmacion_pendiente",
-                                          "SEGUNDA_BARRERA_ABIERTA", caso.actas[0], archivos)
-                                if confirmar_final:
+                            if not confirmar_final:
+                                print("ADJUNTOS_VERIFICADOS: no se pulsó el primer botón de "
+                                      "confirmación. Revisá los tres archivos en Edge.", flush=True)
+                            else:
+                                from .descargo import (iniciar_confirmacion,
+                                                       aceptar_segunda_confirmacion,
+                                                       cancelar_segunda_confirmacion,
+                                                       comprobar_resultado)
+                                from .domain import Estado
+                                from .store import Store
+                                solicitar_confirmacion_operador(caso.actas[0], "ENVIAR")
+                                store = Store(Path(os.environ.get(
+                                    "INFRACCIONES_DB", "var/operacion.sqlite")))
+                                reservado = store.reservar(caso)
+                                if not reservado:
+                                    store.cerrar()
+                                    raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
+                                store.marcar(caso, {caso.actas[0]: Estado.ENVIANDO})
+                                try:
+                                    fase = "PRIMERA_CONFIRMACION"
+                                    pendiente = iniciar_confirmacion(pagina)
+                                    registrar(evidencia, "05_confirmacion_pendiente",
+                                              "SEGUNDA_BARRERA_ABIERTA", caso.actas[0], archivos)
                                     fase = "SEGUNDA_CONFIRMACION"
+                                    try:
+                                        solicitar_confirmacion_operador(caso.actas[0], "CONFIRMAR")
+                                    except ValueError:
+                                        cancelar_segunda_confirmacion(pagina, pendiente)
+                                        raise
                                     aceptar_segunda_confirmacion(pagina, pendiente)
                                     fase = "VERIFICAR_RESULTADO"
                                     resultado = comprobar_resultado(pagina, caso)
@@ -161,16 +172,13 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                         Estado.PRESENTADO if resultado == "PRESENTADO"
                                         else Estado.REVISAR})
                                     print(resultado, flush=True)
-                                else:
-                                    print("SEGUNDA_CONFIRMACION_PENDIENTE: quedó abierta en Edge; "
-                                          "no se aceptó automáticamente.", flush=True)
-                            except Exception:
-                                store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
-                                registrar(evidencia, "06_error_flujo", "REVISAR",
-                                          caso.actas[0], archivos)
-                                raise
-                            finally:
-                                store.cerrar()
+                                except Exception:
+                                    store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
+                                    registrar(evidencia, "06_error_flujo", "REVISAR",
+                                              caso.actas[0], archivos)
+                                    raise
+                                finally:
+                                    store.cerrar()
                     else:
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:

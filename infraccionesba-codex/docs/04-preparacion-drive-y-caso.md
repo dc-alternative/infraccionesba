@@ -46,7 +46,7 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
 
-El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` abre la segunda confirmación sin aceptarla. `--confirmar-final` pide además escribir exactamente `CONFIRMAR <acta>` en la consola antes de aceptarla. El flujo reserva el acta antes de enviar y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` carga y verifica los tres archivos, pero se detiene antes del primer botón de confirmación. Para continuar se agregan `--enviar --confirmar-final`. El operador debe escribir `ENVIAR <acta>` antes de la primera barrera y `CONFIRMAR <acta>` después de que el portal muestre la segunda. Si la segunda frase no coincide, el programa cancela esa barrera y deja el caso en `REVISAR`. El flujo reserva el acta antes del primer clic y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
 
 En la prueba de acceso observada, el portal quedó en la pantalla de constitución del Domicilio Vial Electrónico. El programa ahora detecta ese requisito, guarda una captura privada y se detiene con `PORTAL_REQUIERE_DOMICILIO_VIAL`. No completa ni confirma el registro. Si el responsable decide resolverlo manualmente, debe cerrar esa sesión y ejecutar de nuevo la consulta supervisada antes de seleccionar actas.
 
@@ -55,12 +55,15 @@ Para una ejecución local supervisada, el comando se amplía por etapas:
 ```powershell
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar
+# Solo tras revisar que los tres adjuntos son correctos, ejecutar el flujo confirmado
+python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar --confirmar-final
 ```
 
-El segundo comando carga y verifica los tres archivos y deja la confirmación
-final abierta en Edge. `--confirmar-final` habilita que el programa acepte esa
-última barrera. No usarlo hasta comprobar en Edge que el acta y los adjuntos
-corresponden al encargo aprobado.
+El primer comando carga y verifica los tres archivos y se detiene antes de
+confirmar. El segundo hace ambas confirmaciones con dos frases exactas en la
+consola. Usarlo solo después de revisar en Edge el acta, el dominio y los
+adjuntos contra el encargo aprobado. Si se cierra el navegador después del
+primer comando, no hay envío ni reserva de acta en SQLite.
 
 ## Manifiesto mínimo de evidencia
 

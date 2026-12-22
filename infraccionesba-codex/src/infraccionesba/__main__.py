@@ -45,9 +45,9 @@ def main() -> None:
     parser.add_argument("--iniciar-sesion", action="store_true")
     parser.add_argument("--preparar", action="store_true", help="Agregar una sola acta y detenerse en Descargos")
     parser.add_argument("--enviar", action="store_true",
-                        help="Adjuntar documentos y abrir la segunda confirmación del portal")
+                        help="Adjuntar y verificar documentos, detenerse antes de confirmar")
     parser.add_argument("--confirmar-final", action="store_true",
-                        help="Aceptar la segunda confirmación de envío, solo con --enviar")
+                        help="Hacer las dos confirmaciones interactivas, solo con --enviar")
     args = parser.parse_args()
     if args.preparar and not (args.comando == "portal" and args.excel and args.iniciar_sesion):
         parser.error("--preparar requiere portal, --excel e --iniciar-sesion.")

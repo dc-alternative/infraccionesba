@@ -29,7 +29,7 @@ La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
 
-La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y termina con `PORTAL_REQUIERE_DOMICILIO_VIAL`, en vez de esperar el listado hasta agotar el tiempo. No completa ese requisito. La confirmación final también exige escribir `CONFIRMAR <acta>` en la consola, además del modificador `--confirmar-final`.
+La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y termina con `PORTAL_REQUIERE_DOMICILIO_VIAL`, en vez de esperar el listado hasta agotar el tiempo. No completa ese requisito. `--enviar` se detiene después de verificar los documentos, sin reservar el acta. El flujo completo requiere dos frases exactas en consola, `ENVIAR <acta>` y `CONFIRMAR <acta>`. Una respuesta incorrecta en la segunda barrera cancela la confirmación y deja el caso para revisión.
 
 La conciliación de una consulta del portal queda guardada por caso. El panel
 muestra dominio, cantidad de causas y deuda esperados y observados, con

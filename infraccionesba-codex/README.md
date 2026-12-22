@@ -101,9 +101,10 @@ Si usás `portal --preparar` con adjuntos, el programa prepara los archivos ante
 de iniciar sesión y comprueba su integridad antes de seleccionar el acta.
 El comando `adjuntos` por sí solo nunca abre el portal.
 La carga automática y las dos confirmaciones están implementadas y cubiertas
-por pruebas simuladas. `--enviar` deja abierta la segunda confirmación.
-`--confirmar-final` pide además escribir `CONFIRMAR <acta>` en la consola antes
-de aceptar esa barrera. El portal real aún debe validar formatos, límites,
+por pruebas simuladas. `--enviar` carga los tres adjuntos y se detiene antes
+del primer botón de confirmación. `--confirmar-final` habilita el flujo completo,
+que pide escribir `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la consola.
+El portal real aún debe validar formatos, límites,
 señales de carga y el acuse de presentación. Si aparece la constitución del
 Domicilio Vial Electrónico, el programa se detiene y registra el motivo. No
 completa ni confirma ese trámite. Después de resolverlo manualmente, cerrá Edge

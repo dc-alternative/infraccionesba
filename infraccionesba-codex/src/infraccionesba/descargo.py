@@ -167,6 +167,21 @@ def iniciar_confirmacion(pagina):
     raise ValueError("SEGUNDA_CONFIRMACION_NO_DETECTADA")
 
 
+def cancelar_segunda_confirmacion(pagina, pendiente):
+    """Cierra la barrera pendiente sin enviar si el operador no autoriza."""
+    verificar(pagina)
+    if pendiente["tipo"] == "dialog":
+        pendiente["objeto"].dismiss()
+        pagina.remove_listener("dialog", pendiente["handler"])
+        return
+    modal = pendiente["objeto"]
+    botones = modal.get_by_role(
+        "button", name=re.compile(r"^\s*(Cancelar|Volver)\s*$", re.I))
+    if botones.count() != 1 or not botones.is_enabled():
+        raise ValueError("CANCELAR_SEGUNDA_CONFIRMACION_NO_DISPONIBLE")
+    botones.click()
+
+
 def aceptar_segunda_confirmacion(pagina, pendiente):
     """Acepta solo la confirmación de descargo que quedó retenida."""
     verificar(pagina)
@@ -194,8 +209,12 @@ def comprobar_resultado(pagina, caso, timeout_ms=12000):
         has=pagina.get_by_text(caso.actas[0], exact=True))
     if filas.count() != 1:
         return "REVISAR_RESULTADO_NO_VERIFICADO"
-    texto_fila = filas.inner_text().casefold()
+    texto_fila = filas.inner_text()
+    if not re.search(rf"\bDominio:\s*{re.escape(caso.patente)}\b",
+                     texto_fila, re.I):
+        return "REVISAR_RESULTADO_NO_VERIFICADO"
     acuse = re.search(
-        r"(?:descargo|presentaci[oó]n).{0,100}(?:presentado|cargado|registrado|enviado)",
-        texto_fila, re.S)
+        r"\b(?:descargo|presentaci[oó]n)\b(?![^.]{0,40}\bno\b)"
+        r"[^.]{0,100}\b(?:presentado|cargado|registrado|enviado)\b",
+        texto_fila, re.I)
     return "PRESENTADO" if acuse else "REVISAR_RESULTADO_NO_VERIFICADO"

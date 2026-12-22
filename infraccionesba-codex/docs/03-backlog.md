@@ -20,16 +20,17 @@
 - [x] Implementar preparación local de PDF/JPEG en orden y control de integridad antes de seleccionar el acta.
 - [x] Panel local de seguimiento de solo lectura y Compose con base SQLite persistente.
 - [x] Probar orden, integridad y conversión de adjuntos con fixtures sintéticos.
-- [ ] Verificar motivo, formatos, límites y carga múltiple en el formulario autorizado. Conectar el control de archivos y verificar cada carga antes de cualquier envío.
-- [ ] Preparación de descargo con selección exacta, dry-run y mock de envío.
-- [ ] Envío explícitamente habilitado con autorización por caso, estados por acta y reconciliación.
+- [x] Implementar selección exacta, prevalidación, carga de tres archivos en el formulario y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
+- [x] Implementar flujo supervisado con vista previa de adjuntos y dos confirmaciones ligadas al acta exacta; sin token de operador, no se reserva ni se pulsa el primer botón.
+- [x] Persistir estados por acta y bloquear reenvíos; los resultados ambiguos quedan en revisión. La reconciliación real de estados ENVIANDO sigue pendiente.
 - [ ] Generar PDF real y subirlo; persistir fase de evidencia.
 - [ ] Exportar resultados por acta y recuperar actualizaciones tras conflicto de Excel.
 - [ ] Worker periódico, lock, proxy HTTPS, secrets, healthcheck y límites.
 - [ ] Añadir autenticación/roles al panel antes de exponerlo fuera de localhost.
 
 ## P2 — robustez
-- [ ] Pruebas e2e en fixtures y cuenta autorizada.
+- [x] Pruebas de integración simulada del recorrido de navegador, confirmaciones, rechazos y estados persistidos.
+- [ ] Prueba de extremo a extremo con fixtures de DOM representativos y con una cuenta autorizada en el portal.
 - [ ] Reintentos limitados exclusivamente en operaciones seguras; alertas y revisión manual.
 - [ ] Recuperación tras caídas y reconciliación de ENVIANDO; nunca reintento ciego.
 - [ ] Backups, política de retención, auditoría y métricas.

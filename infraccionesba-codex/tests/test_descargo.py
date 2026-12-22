@@ -7,11 +7,12 @@ from unittest.mock import MagicMock
 import tempfile
 
 from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_archivos,
+                                     cancelar_segunda_confirmacion,
                                      agregar, comprobar_resultado, iniciar_confirmacion,
                                      objetivo, preparar)
 from infraccionesba.adjuntos import Archivo, digest
 from infraccionesba.domain import Acta, Caso
-from infraccionesba.navegador import solicitar_confirmacion_final
+from infraccionesba.navegador import solicitar_confirmacion_operador
 
 
 class PruebaDescargo(unittest.TestCase):
@@ -109,16 +110,38 @@ class PruebaDescargo(unittest.TestCase):
         aceptar_segunda_confirmacion(self.p,pendiente)
         dialogo.accept.assert_called_once_with()
 
-    def test_confirmacion_final_exige_acta_exacta_en_consola(self):
-        solicitar_confirmacion_final("01-001", lambda _: "CONFIRMAR 01-001")
-        for respuesta in ("si", "CONFIRMAR 01-002", " CONFIRMAR 01-001 "):
-            if respuesta == " CONFIRMAR 01-001 ":
-                solicitar_confirmacion_final("01-001", lambda _: respuesta)
-            else:
-                with self.assertRaisesRegex(ValueError, "CONFIRMACION_FINAL_NO_COINCIDE"):
-                    solicitar_confirmacion_final("01-001", lambda _: respuesta)
-        with self.assertRaisesRegex(ValueError, "CONFIRMACION_FINAL_REQUIERE_OPERADOR"):
-            solicitar_confirmacion_final("01-001", lambda _: (_ for _ in ()).throw(EOFError()))
+    def test_confirmacion_operador_exige_etapa_y_acta_exactas(self):
+        solicitar_confirmacion_operador("01-001", "ENVIAR",
+                                        lambda _: "ENVIAR 01-001")
+        solicitar_confirmacion_operador("01-001", "CONFIRMAR",
+                                        lambda _: "CONFIRMAR 01-001")
+        for accion, respuesta in (("ENVIAR", "ENVIAR 01-002"),
+                                  ("CONFIRMAR", "si")):
+            with self.assertRaisesRegex(ValueError, f"CONFIRMACION_{accion}_NO_COINCIDE"):
+                solicitar_confirmacion_operador("01-001", accion, lambda _: respuesta)
+        with self.assertRaisesRegex(ValueError, "CONFIRMACION_CONFIRMAR_REQUIERE_OPERADOR"):
+            solicitar_confirmacion_operador(
+                "01-001", "CONFIRMAR", lambda _: (_ for _ in ()).throw(EOFError()))
+
+    def test_cancelar_segunda_barrera_no_acepta_el_envio(self):
+        dialogo = MagicMock(type="confirm", message="¿Confirma enviar el descargo?")
+        manejador = lambda _: None
+        pendiente = {"tipo": "dialog", "objeto": dialogo, "handler": manejador}
+        cancelar_segunda_confirmacion(self.p, pendiente)
+        dialogo.dismiss.assert_called_once_with()
+        self.p.remove_listener.assert_called_once_with("dialog", manejador)
+        dialogo.accept.assert_not_called()
+
+    def test_resultado_exige_dominio_y_estado_positivo_explicito(self):
+        self.fila.count.return_value = 1
+        self.fila.inner_text.return_value = (
+            "Acta 01-001. Dominio: BB000BB. Descargo presentado correctamente")
+        self.assertEqual(comprobar_resultado(self.p, self.caso),
+                         "REVISAR_RESULTADO_NO_VERIFICADO")
+        self.fila.inner_text.return_value = (
+            "Acta 01-001. Dominio: AA000AA. Descargo no presentado")
+        self.assertEqual(comprobar_resultado(self.p, self.caso),
+                         "REVISAR_RESULTADO_NO_VERIFICADO")
 
     def test_no_marca_presentado_sin_acta_y_acuse(self):
         self.fila.count.return_value=0
@@ -126,5 +149,5 @@ class PruebaDescargo(unittest.TestCase):
                          "REVISAR_RESULTADO_NO_VERIFICADO")
         self.fila.count.return_value=1
         self.fila.inner_text.return_value=(
-            "Acta 01-001. Descargo presentado correctamente")
+            "Acta 01-001. Dominio: AA000AA. Descargo presentado correctamente")
         self.assertEqual(comprobar_resultado(self.p,self.caso),"PRESENTADO")

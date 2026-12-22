@@ -1,0 +1,122 @@
+import os
+import sys
+import tempfile
+import types
+import unittest
+from decimal import Decimal
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from infraccionesba import consulta, descargo, evidencia, navegador
+from infraccionesba.domain import Caso, Estado
+from infraccionesba.store import Store
+
+
+class NavegadorSupervisadoTest(unittest.TestCase):
+    def setUp(self):
+        self.caso = Caso("C-TEST", "AA000AA", "12345678", "00112233445", "M",
+                         ("01-001",), "MOTIVO", ("descargo", "dni", "cedula"), True,
+                         "1", "123.45", "1")
+        self.multas = [SimpleNamespace(acta="01-001", dominio="AA000AA",
+                                       importe=Decimal("123.45"))]
+
+    def ejecutar(self, root, answers, enviar=True, confirmar_final=False):
+        page = MagicMock(url="https://infraccionesba.gba.gob.ar/mi-web")
+        context = MagicMock()
+        context.pages = [page]
+        context.new_page.return_value = page
+        browser = MagicMock()
+        browser.new_context.return_value = context
+        browser.is_connected.return_value = False
+        motor = MagicMock()
+        motor.chromium.launch.return_value = browser
+        manager = MagicMock()
+        manager.__enter__.return_value = motor
+        manager.__exit__.return_value = False
+        playwright = types.ModuleType("playwright")
+        sync_api = types.ModuleType("playwright.sync_api")
+        sync_api.Error = type("PlaywrightError", (Exception,), {})
+        sync_api.sync_playwright = lambda: manager
+        playwright.sync_api = sync_api
+        adjuntos = tuple(MagicMock() for _ in range(3))
+        pendiente = {"tipo": "dialog", "objeto": MagicMock(), "handler": lambda _: None,
+                     "mensaje": "¿Confirma enviar el descargo?"}
+        registrar = MagicMock()
+        with ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ, {
+                "INFRACCIONES_DB": str(root / "state.sqlite"),
+                "INFRACCIONES_EVIDENCE_DIR": str(root / "evidence"),
+            }))
+            stack.enter_context(patch.dict(sys.modules, {
+                "playwright": playwright, "playwright.sync_api": sync_api,
+            }))
+            stack.enter_context(patch.object(navegador, "ingresar"))
+            stack.enter_context(patch.object(navegador, "completar"))
+            stack.enter_context(patch.object(consulta, "consultar", return_value=self.multas))
+            stack.enter_context(patch.object(consulta, "informe", return_value=root / "report.html"))
+            stack.enter_context(patch.object(consulta, "validar_seleccion",
+                                             return_value="Coinciden actas y dominio"))
+            stack.enter_context(patch.object(descargo, "preparar", return_value="FORMULARIO"))
+            adjuntar = stack.enter_context(patch.object(descargo, "adjuntar_archivos"))
+            primera = stack.enter_context(patch.object(descargo, "iniciar_confirmacion",
+                                                       return_value=pendiente))
+            aceptar = stack.enter_context(patch.object(descargo, "aceptar_segunda_confirmacion"))
+            cancelar = stack.enter_context(patch.object(descargo, "cancelar_segunda_confirmacion"))
+            stack.enter_context(patch.object(descargo, "comprobar_resultado",
+                                             return_value="PRESENTADO"))
+            stack.enter_context(patch.object(evidencia, "registrar", registrar))
+            stack.enter_context(patch("builtins.input", side_effect=answers))
+            navegador.abrir(self.caso, iniciar=True, preparar_acta=True, archivos=adjuntos,
+                            enviar=enviar, confirmar_final=confirmar_final)
+        store = Store(root / "state.sqlite")
+        estado = store.estado("01-001")
+        store.cerrar()
+        return adjuntar, primera, aceptar, cancelar, estado, browser
+
+    def test_solo_enviar_carga_documentos_sin_confirmar_ni_reservar(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adjuntar, primera, aceptar, cancelar, estado, browser = self.ejecutar(
+                Path(temp), [], enviar=True, confirmar_final=False)
+            adjuntar.assert_called_once()
+            primera.assert_not_called()
+            aceptar.assert_not_called()
+            cancelar.assert_not_called()
+            self.assertIsNone(estado)
+            browser.close.assert_called_once()
+
+    def test_envio_completo_exige_dos_frases_y_verifica_resultado(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adjuntar, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+                Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-001"],
+                enviar=True, confirmar_final=True)
+            adjuntar.assert_called_once()
+            primera.assert_called_once()
+            aceptar.assert_called_once()
+            cancelar.assert_not_called()
+            self.assertEqual(estado, Estado.PRESENTADO.value)
+
+    def test_rechazo_de_primera_frase_no_reserva_ni_pulsa(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adjuntar, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+                Path(temp), ["ENVIAR 01-002"], enviar=True, confirmar_final=True)
+            adjuntar.assert_called_once()
+            primera.assert_not_called()
+            aceptar.assert_not_called()
+            cancelar.assert_not_called()
+            self.assertIsNone(estado)
+
+    def test_rechazo_de_segunda_frase_cancela_y_marca_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+                Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-002"],
+                enviar=True, confirmar_final=True)
+            primera.assert_called_once()
+            cancelar.assert_called_once()
+            aceptar.assert_not_called()
+            self.assertEqual(estado, Estado.REVISAR.value)
+
+
+if __name__ == "__main__":
+    unittest.main()
