@@ -8,6 +8,7 @@ secrets/
 *.sqlite*
 .pytest_cache/
 *.xlsx
+!templates/plantilla_casos.xlsx
 *.xlsm
 documentos/
 *.pdf

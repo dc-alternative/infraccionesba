@@ -11,14 +11,23 @@ def leer_casos(path: Path) -> list[Caso]:
     try:
         if "Casos" not in book.sheetnames:
             raise ValueError("HOJA_CASOS_FALTANTE")
-        filas = book["Casos"].iter_rows()
-        encabezado = tuple(c.value for c in next(filas, ()))
+        todas = book["Casos"].iter_rows()
+        encabezado = None
+        inicio = 0
+        for numero, fila in enumerate(todas, 1):
+            valores = tuple(c.value for c in fila)
+            nombres = [v.strip() if isinstance(v, str) else v for v in valores]
+            if set(CAMPOS).issubset(nombres):
+                encabezado, inicio = valores, numero
+                break
+            if numero >= 20:
+                break
+        if encabezado is None:
+            raise ValueError("COLUMNAS_FALTANTES")
         if len(set(encabezado)) != len(encabezado):
             raise ValueError("COLUMNAS_DUPLICADAS")
-        if not set(CAMPOS).issubset(encabezado):
-            raise ValueError("COLUMNAS_FALTANTES")
         casos = []
-        for numero, fila in enumerate(filas, 2):
+        for numero, fila in enumerate(todas, inicio + 1):
             if all(c.value is None for c in fila):
                 continue
             raw = {}

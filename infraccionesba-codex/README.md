@@ -1,5 +1,9 @@
 # Automatización de descargos — InfraccionesBA
 
+## Plantilla de entrada y preparación de producción
+
+La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos`. La guía de estructura Drive, adjuntos, evidencias y validaciones previas está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga por ID de Drive y la evidencia automática por fase siguen pendientes, por lo que esta plantilla no habilita por sí sola un trámite real.
+
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.
 

@@ -42,3 +42,18 @@ class ExcelTest(unittest.TestCase):
         self.escribir(fila, fila)
         with self.assertRaisesRegex(ValueError, "CASOS_DUPLICADOS"):
             leer_casos(self.path)
+
+    def test_encabezado_despues_de_instrucciones(self):
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Casos"
+        sheet.append(("Instrucciones de carga",))
+        sheet.append(("Los identificadores deben cargarse como texto.",))
+        sheet.append(CAMPOS)
+        sheet.append(("C1", "AA000AA", "00123456", "00001234567", "M",
+                      "A1", "M", "file-00000001", "SI"))
+        book.save(self.path)
+        book.close()
+        caso = leer_casos(self.path)[0]
+        self.assertEqual(caso.dni, "00123456")
+        self.assertEqual(caso.numero_tramite, "00001234567")
