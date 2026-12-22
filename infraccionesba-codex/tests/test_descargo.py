@@ -11,6 +11,7 @@ from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_arch
                                      cancelar_segunda_confirmacion,
                                      agregar, comprobar_resultado, iniciar_confirmacion,
                                      objetivo, preparar, seleccionar_o_reutilizar,
+                                     retirar_seleccion_pendiente,
                                      resolver_advertencia_pago_voluntario,
                                      texto_advierte_perdida_beneficio, verificar_elegibilidad)
 from infraccionesba.adjuntos import Archivo, digest
@@ -68,6 +69,46 @@ class PruebaDescargo(unittest.TestCase):
         self.p.get_by_text.return_value = tab
         with self.assertRaisesRegex(ValueError, "ESTADO_DESCARGOS_AMBIGUO"):
             seleccionar_o_reutilizar(self.p, self.caso, self.listado)
+
+    def test_retiro_borrador_exige_acta_y_dominio_exactos(self):
+        tab1, tab0, panel, filas, retirar = (MagicMock() for _ in range(5))
+        tab1.count.return_value = 1
+        tab0.count.return_value = 1
+        filas.count.return_value = 1
+        filas.inner_text.return_value = "Dominio: AA000AA"
+        filas.get_by_text.return_value = retirar
+        retirar.count.return_value = 1
+        retirar.is_enabled.return_value = True
+        restante = MagicMock()
+        restante.filter.return_value.count.return_value = 0
+        def get_by_text(texto, exact=False):
+            return tab1 if "1" in getattr(texto, "pattern", "") else tab0
+        self.p.get_by_text.side_effect = get_by_text
+        def locator(selector):
+            if selector == ".tab-pane.active:visible":
+                return panel
+            if selector == ".tab-pane.active:visible .inf-head:visible":
+                return restante
+            return MagicMock()
+        self.p.locator.side_effect = locator
+        panel.locator.return_value.filter.return_value = filas
+        self.assertEqual(retirar_seleccion_pendiente(self.p, self.caso),
+                         "SELECCION_PENDIENTE_RETIRADA")
+        retirar.click.assert_called_once_with(timeout=4000)
+
+    def test_retiro_borrador_no_quita_acta_con_dominio_distinto(self):
+        tab1, tab0, panel = MagicMock(), MagicMock(), MagicMock()
+        tab1.count.return_value = 1
+        tab0.count.return_value = 1
+        self.p.get_by_text.side_effect = lambda texto, **_kwargs: (
+            tab1 if "1" in getattr(texto, "pattern", "") else tab0)
+        filas = panel.locator.return_value.filter.return_value
+        filas.count.return_value = 1
+        filas.inner_text.return_value = "Dominio: BB000BB"
+        self.p.locator.side_effect = lambda selector: panel
+        with self.assertRaisesRegex(ValueError, "ACTA_BORRADOR_NO_COINCIDE"):
+            retirar_seleccion_pendiente(self.p, self.caso)
+        filas.get_by_text.assert_not_called()
 
     def test_inhabilitada(self):
         self.enlace.count.return_value = 0

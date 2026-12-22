@@ -65,6 +65,33 @@ def seleccionar_o_reutilizar(pagina, caso, multas):
     return "SELECCION_NUEVA"
 
 
+def retirar_seleccion_pendiente(pagina, caso):
+    """Quita solo la acta exacta del borrador Descargos, sin confirmar el trámite."""
+    verificar(pagina)
+    tab = pestana(pagina, 1)
+    if tab.count() != 1:
+        if pestana(pagina, 0).count() == 1:
+            return "SIN_SELECCION_PENDIENTE"
+        raise ValueError("ESTADO_DESCARGOS_AMBIGUO")
+    tab.click(timeout=5000)
+    panel = pagina.locator(".tab-pane.active:visible")
+    filas = panel.locator(".inf-head:visible").filter(
+        has=pagina.get_by_text(caso.actas[0], exact=True))
+    if (filas.count() != 1 or not re.search(
+            rf"Dominio:\s*{re.escape(caso.patente)}\b", filas.inner_text(), re.I)):
+        raise ValueError("ACTA_BORRADOR_NO_COINCIDE")
+    boton = filas.get_by_text("ELIMINAR", exact=True)
+    if boton.count() != 1 or not boton.is_enabled():
+        raise ValueError("RETIRAR_ACTA_NO_DISPONIBLE")
+    boton.click(timeout=4000)
+    pestana(pagina, 0).wait_for(timeout=5000)
+    restante = pagina.locator(".tab-pane.active:visible .inf-head:visible").filter(
+        has=pagina.get_by_text(caso.actas[0], exact=True))
+    if restante.count():
+        raise ValueError("ACTA_BORRADOR_SIGUE_SELECCIONADA")
+    return "SELECCION_PENDIENTE_RETIRADA"
+
+
 def comprobar_apartado(pagina, caso, multas):
     verificar(pagina)
     acta = objetivo(caso, multas)
