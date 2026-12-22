@@ -156,8 +156,9 @@ de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
 registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
 exportarla a un TAR con checksum y cargarla en el servidor está en
 [Empaquetado y despliegue](docs/06-despliegue.md). `EmpaquetarImagen.ps1`
-requiere Docker y crea la imagen `infraccionesba:0.1.0` dentro de `dist/`.
-Este entorno no tiene Docker, por lo que el TAR todavía no fue construido.
+requiere Docker y crea la imagen `infraccionesba:0.1.0` dentro de `dist/`,
+con plataforma `linux/amd64` por defecto. Este entorno no tiene Docker CLI ni
+motor accesible, por lo que el TAR todavía no fue construido.
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.
 El primer inicio crea y aprueba automáticamente un lote ficticio nuevo. Los siguientes

@@ -109,7 +109,10 @@ que Drive o el portal estén disponibles.
 
 ## Validación pendiente
 
-Este entorno de desarrollo no tiene Docker, así que aquí no se pudo construir,
+El script `EmpaquetarImagen.ps1` valida que el motor responda y que la
+arquitectura exportada coincida con `-Platform` (`linux/amd64` por defecto,
+o `linux/arm64`). Después genera el TAR y su SHA-256. Este entorno de desarrollo
+no tiene Docker CLI ni un motor accesible, así que aquí no se pudo construir,
 cargar ni arrancar la imagen. Antes de considerar desplegado el servicio hay
 que ejecutar el smoke test local anterior y luego el del servidor. La imagen
 tampoco representa una automatización productiva de presentación de descargos.
