@@ -1,4 +1,6 @@
 import os
+import hashlib
+import json
 import sys
 import tempfile
 import types
@@ -22,6 +24,34 @@ from openpyxl import Workbook
 
 
 class WebTest(unittest.TestCase):
+    def test_diagnostico_muestra_motivo_y_captura_privada(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            referencia = hashlib.sha256("C1\0A1".encode()).hexdigest()[:20]
+            folder = base / referencia
+            folder.mkdir()
+            (folder / "99_diagnostico.png").write_bytes(b"png-evidence")
+            (folder / "manifiesto.json").write_text(json.dumps({"eventos": [{
+                "etapa": "99_diagnostico", "resultado": "CONSULTA_LISTADO:ACTA_AUSENTE",
+                "acta": "A1", "fecha_utc": "2026-12-22T10:00:00+00:00",
+                "captura": "99_diagnostico.png"}]}), encoding="utf8")
+            with patch.object(web, "EVIDENCE_DIR", base):
+                detalle = web.diagnostico_acta("C1", "A1")
+                self.assertEqual(detalle["motivo"], "CONSULTA_LISTADO:ACTA_AUSENTE")
+                self.assertEqual(detalle["captura"],
+                                 f"/api/evidencia/{referencia}/99_diagnostico.png")
+                with patch.dict(os.environ, {"WEB_USER":"qa", "WEB_PASSWORD":"secret-long"}), \
+                     TestClient(web.app) as client:
+                    respuesta = client.get(detalle["captura"], auth=("qa", "secret-long"))
+                    self.assertEqual(respuesta.status_code, 200)
+                    self.assertEqual(respuesta.content, b"png-evidence")
+                    self.assertEqual(client.get(detalle["captura"]).status_code, 401)
+                datos = json.loads((folder / "manifiesto.json").read_text(encoding="utf8"))
+                datos["eventos"].append({"etapa":"07_resultado_portal", "acta":"A1",
+                                         "resultado":"PRESENTADO"})
+                (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
+                self.assertIsNone(web.diagnostico_acta("C1", "A1"))
+
     def test_group_tracks_each_case_and_each_target_acta(self):
         jobs=[
             {"caso":"C1","acta":"A1","patente":"AA000AA","estado":"PENDIENTE",

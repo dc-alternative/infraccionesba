@@ -233,7 +233,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:
                     print(f"Revisá RENAPER en {canal}. Cerrá la ventana al terminar.", flush=True)
-            except (Error, ValueError) as exc:
+            except Exception as exc:
                 codigo = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
                 print(f"Flujo detenido en {fase} ({codigo}). Revisá {canal} antes de repetir.",
                       flush=True)

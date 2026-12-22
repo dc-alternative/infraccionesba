@@ -9,12 +9,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi import Depends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse
 from fastapi import Query
 import secrets
 from contextlib import closing
 
 app = FastAPI(title="Seguimiento de descargos")
 DB = Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite"))
+EVIDENCE_DIR = Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia"))
 security = HTTPBasic()
 
 
@@ -222,7 +224,39 @@ def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
 
 def casos_seguimiento():
     from .cola import listar
-    return agrupar_casos(listar(DB), registros(), transiciones(), validaciones_portal())
+    casos = agrupar_casos(listar(DB), registros(), transiciones(), validaciones_portal())
+    for caso in casos:
+        for acta in caso["actas"]:
+            acta["diagnostico"] = diagnostico_acta(caso["id_caso"], acta["acta"])
+    return casos
+
+
+def diagnostico_acta(caso_id, acta):
+    """Lee el último bloqueo guardado y solo expone capturas del área privada."""
+    import hashlib
+    referencia = hashlib.sha256(f"{caso_id}\0{acta}".encode("utf8")).hexdigest()[:20]
+    carpeta = EVIDENCE_DIR / referencia
+    manifiesto = carpeta / "manifiesto.json"
+    if carpeta.is_symlink() or manifiesto.is_symlink() or not manifiesto.is_file():
+        return None
+    try:
+        eventos = json.loads(manifiesto.read_text(encoding="utf8")).get("eventos", [])
+    except (OSError, ValueError, TypeError):
+        return None
+    if not eventos:
+        return None
+    evento = eventos[-1]
+    if evento.get("etapa") != "99_diagnostico" or evento.get("acta") != acta:
+        return None
+    captura = evento.get("captura")
+    archivo = None
+    if isinstance(captura, str) and captura and Path(captura).name == captura:
+        candidato = carpeta / captura
+        if not candidato.is_symlink() and candidato.is_file():
+            archivo = f"/api/evidencia/{referencia}/{captura}"
+    return {"motivo": str(evento.get("resultado", "Error sin detalle")),
+            "captura": archivo, "captura_error": evento.get("captura_error"),
+            "fecha": str(evento.get("fecha_utc", ""))}
 
 
 def formato_importe(valor):
@@ -244,6 +278,23 @@ def api_detalle_caso(caso_id: str):
     if caso is None:
         raise HTTPException(status_code=404, detail="Caso no encontrado")
     return caso
+
+
+@app.get("/api/evidencia/{referencia}/{nombre}", dependencies=[Depends(autenticar)])
+def api_evidencia(referencia: str, nombre: str):
+    import re
+    if not re.fullmatch(r"[a-f0-9]{20}", referencia) or not re.fullmatch(
+            r"99_diagnostico\.png", nombre):
+        raise HTTPException(status_code=404, detail="Evidencia no encontrada")
+    carpeta = EVIDENCE_DIR / referencia
+    archivo = carpeta / nombre
+    try:
+        if (carpeta.is_symlink() or archivo.is_symlink() or not archivo.is_file()
+                or archivo.resolve().parent != carpeta.resolve()):
+            raise HTTPException(status_code=404, detail="Evidencia no encontrada")
+    except OSError:
+        raise HTTPException(status_code=404, detail="Evidencia no encontrada") from None
+    return FileResponse(archivo, media_type="image/png", filename=nombre)
 
 
 @app.post("/api/cola/importar", dependencies=[Depends(autenticar)])
@@ -314,12 +365,26 @@ def inicio():
                 for item in acta["historial"])
             if not events:
                 events = '<li class="event-empty">Sin transiciones registradas</li>'
+            diagnostico = acta.get("diagnostico")
+            diagnostico_html = ""
+            if diagnostico:
+                link = ""
+                if diagnostico.get("captura"):
+                    link = (f'<a href="{html.escape(diagnostico["captura"], quote=True)}" '
+                            'target="_blank" rel="noopener">Ver captura del portal</a>')
+                elif diagnostico.get("captura_error"):
+                    link = '<small>Captura no disponible en esta ejecución</small>'
+                diagnostico_html = (
+                    '<section class="reason" aria-label="Motivo de detención">'
+                    f'<strong>No procesado</strong><p>{html.escape(diagnostico["motivo"])}</p>'
+                    f'{link}</section>')
             actas.append(f"""<article class="acta-card"><div class="acta-title">
 <div><span class="eyebrow">ACTA OBJETIVO {i:02}</span><h4>{html.escape(acta['acta'])}</h4></div>
 {chip(acta['estado'])}</div><div class="acta-badges"><span>Cola {chip(acta['estado_cola'])}</span>
 <span>Portal {chip(acta['estado_portal'])}</span></div><h5>Historial</h5>
 <ol class="timeline">{events}</ol>
 {f'<p class="reason">{html.escape(acta["codigo"])}</p>' if acta['codigo'] and acta['codigo'] != 'VALIDADO' else ''}
+{diagnostico_html}
 </article>""")
         search = html.escape((caso["id_caso"] + " " + caso["dominio"] + " " +
                               " ".join(a["acta"] for a in caso["actas"])).lower(), quote=True)

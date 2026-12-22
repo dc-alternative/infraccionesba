@@ -21,9 +21,14 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
     if not re.fullmatch(r"[a-z0-9_-]{2,48}", etapa):
         raise ValueError("ETAPA_EVIDENCIA_INVALIDA")
     imagen = ""
+    captura_error = None
     if captura is not None:
         imagen = f"{etapa}.png"
-        captura.screenshot(path=str(ruta / imagen), full_page=True)
+        try:
+            captura.screenshot(path=str(ruta / imagen), full_page=True)
+        except Exception as exc:
+            imagen = ""
+            captura_error = type(exc).__name__
     manifiesto = ruta / "manifiesto.json"
     if manifiesto.is_symlink():
         raise ValueError("MANIFIESTO_INVALIDO")
@@ -38,6 +43,7 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
         "acta": acta,
         "fecha_utc": datetime.now(timezone.utc).isoformat(),
         "captura": imagen or None,
+        "captura_error": captura_error,
         "documentos_sha256": [a.sha256 for a in archivos],
         "documentos": [{"rol": a.rol, "archivo": a.ruta.name, "sha256": a.sha256}
                        for a in archivos],

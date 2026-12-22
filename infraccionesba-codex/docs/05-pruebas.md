@@ -35,6 +35,11 @@ La conciliación de una consulta del portal queda guardada por caso. El panel
 muestra dominio, cantidad de causas y deuda esperados y observados, con
 resultado `COINCIDE` o `REVISAR`. Esto solo acredita la prevalidación de la
 consulta, no la carga de archivos ni la presentación de un descargo.
+Cuando un flujo se detiene, el manifiesto registra fase y motivo. Si el
+navegador sigue disponible, guarda una captura privada del portal. La ficha del
+acta muestra el motivo y ofrece la captura mediante una ruta autenticada. Si
+capturar falla, el motivo se conserva y el panel lo indica. Un evento posterior
+de avance o resultado oculta el diagnóstico antiguo.
 
 ## Flujos todavía no verificados de extremo a extremo
 
