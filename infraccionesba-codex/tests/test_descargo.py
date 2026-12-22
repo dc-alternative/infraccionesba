@@ -88,10 +88,11 @@ class PruebaDescargo(unittest.TestCase):
     def test_adjuntar_exige_tres_archivos_verificados_en_el_control(self):
         with tempfile.TemporaryDirectory() as temp:
             paths=[]
-            for name in ("doc-0001.jpg","doc-0002.jpg","doc-0003.jpg"):
+            for name, rol in zip(("doc-0001.jpg","doc-0002.jpg","doc-0003.jpg"),
+                                 ("descargo","dni","cedula")):
                 path=Path(temp)/name
                 path.write_bytes(name.encode())
-                paths.append(Archivo(path,digest(path)))
+                paths.append(Archivo(path,digest(path),rol))
             control=MagicMock()
             control.page.url=self.p.url
             control.count.return_value=1
@@ -105,6 +106,19 @@ class PruebaDescargo(unittest.TestCase):
                 p.ruta.name for p in paths)
             adjuntar_archivos(self.p,self.caso_produccion,tuple(paths))
             control.set_input_files.assert_called_once()
+
+    def test_adjuntar_bloquea_roles_incorrectos_antes_de_cargar(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=[]
+            for name, rol in zip(("doc-0001.jpg","doc-0002.jpg","doc-0003.jpg"),
+                                 ("descargo","cedula","dni")):
+                path=Path(temp)/name
+                path.write_bytes(name.encode())
+                paths.append(Archivo(path,digest(path),rol))
+            self.p.locator.return_value.count.return_value=1
+            with self.assertRaisesRegex(ValueError,"ROLES_ADJUNTOS_INVALIDOS"):
+                adjuntar_archivos(self.p,self.caso_produccion,tuple(paths))
+            self.p.locator.return_value.first.set_input_files.assert_not_called()
 
     def test_dos_barreras_dejan_dialogo_retenido_hasta_aceptacion_explicita(self):
         dialogo=MagicMock(type="confirm",message="¿Confirma enviar el descargo?")

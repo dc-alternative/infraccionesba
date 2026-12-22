@@ -59,11 +59,17 @@ python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO 
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar --confirmar-final
 ```
 
-El primer comando carga y verifica los tres archivos y se detiene antes de
-confirmar. El segundo hace ambas confirmaciones con dos frases exactas en la
-consola. Usarlo solo después de revisar en el navegador el acta, el dominio y los
-adjuntos contra el encargo aprobado. Si se cierra el navegador después del
-primer comando, no hay envío ni reserva de acta en SQLite.
+Antes de cargar, la aplicación vuelve a comprobar roles e integridad de los tres
+archivos y muestra la acta, dominio, causas, importe, nombres, tamaños y hashes.
+Solicita revisar visualmente el contenido y exige `CARGAR <acta>`. Si la frase
+no coincide, no toca el selector de archivos ni reserva la acta. El primer
+comando se detiene tras cargar y verificar los tres documentos. El segundo
+habilita la primera confirmación con `ENVIAR <acta>` y solicita `CONFIRMAR
+<acta>` ante la segunda barrera del portal. Una respuesta incorrecta en esa
+segunda etapa cancela la confirmación. Las frases registran aprobación del
+operador y no certifican automáticamente la suficiencia legal o visual del
+contenido. Si se cierra el navegador después del primer comando, no hay envío ni
+reserva de acta en SQLite.
 
 ## Manifiesto mínimo de evidencia
 

@@ -29,7 +29,7 @@ La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
 
-La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y pausa para una revisión humana. No completa ese requisito y solo retoma al encontrar Mi Web después de la acción manual. `--enviar` se detiene después de verificar los documentos, sin reservar el acta. El flujo completo requiere dos frases exactas en consola, `ENVIAR <acta>` y `CONFIRMAR <acta>`. Una respuesta incorrecta en la segunda barrera cancela la confirmación y deja el caso para revisión.
+La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y pausa para una revisión humana. No completa ese requisito y solo retoma al encontrar Mi Web después de la acción manual. Antes de cargar documentos, la ejecución comprueba los roles y la integridad SHA-256 de los tres archivos, presenta nombres y tamaños junto con acta, dominio, cantidad de causas y deuda objetivo, y exige `CARGAR <acta>`. La instrucción pide verificar visualmente contenido, legibilidad, titular, dominio y autorización. `--enviar` se detiene después de verificar los documentos cargados, sin reservar el acta. El flujo completo requiere además `ENVIAR <acta>` y `CONFIRMAR <acta>`. Una respuesta incorrecta antes de cargar bloquea el selector de archivos. Una respuesta incorrecta en la segunda barrera cancela la confirmación y deja el caso para revisión.
 
 La conciliación de una consulta del portal queda guardada por caso. El panel
 muestra dominio, cantidad de causas y deuda esperados y observados, con
@@ -43,7 +43,8 @@ consulta, no la carga de archivos ni la presentación de un descargo.
   descarga sus adjuntos.
 - Flujo de selección/carga/envío de extremo a extremo contra el portal real.
   La consulta de solo lectura y la disponibilidad de la acción se validaron
-  con un caso y coincidieron con el encargo, sin seleccionar el acta.
+  para AF536FS, acta 02-148-00216570-3 e importe $175.500, sin seleccionar
+  el acta.
   Selección, carga múltiple, dos confirmaciones, protección contra reenvío y
   captura local tienen pruebas simuladas, pero todavía no se presentó un
   descargo desde la aplicación.

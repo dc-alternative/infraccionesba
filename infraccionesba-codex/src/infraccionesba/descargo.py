@@ -129,6 +129,9 @@ def adjuntar_archivos(pagina, caso, archivos):
     verificar(pagina)
     if len(archivos) != 3 or len(caso.adjuntos) != 3:
         raise ValueError("PAQUETE_DEBE_TENER_TRES_DOCUMENTOS")
+    if tuple(getattr(archivo, "rol", "") for archivo in archivos) != (
+            "descargo", "dni", "cedula"):
+        raise ValueError("ROLES_ADJUNTOS_INVALIDOS")
     controles = pagina.locator('input[type="file"]')
     if controles.count() != 1:
         raise ValueError("CONTROL_ADJUNTOS_AMBIGUO")

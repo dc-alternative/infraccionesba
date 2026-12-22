@@ -40,7 +40,16 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         sync_api.Error = type("PlaywrightError", (Exception,), {})
         sync_api.sync_playwright = lambda: manager
         playwright.sync_api = sync_api
-        adjuntos = tuple(MagicMock() for _ in range(3))
+        prepared = root / "prepared"
+        prepared.mkdir(exist_ok=True)
+        adjuntos = []
+        for rol in ("descargo", "dni", "cedula"):
+            ruta = prepared / f"{rol}.pdf"
+            ruta.write_bytes(b"test")
+            adjunto = MagicMock(rol=rol, ruta=ruta)
+            adjunto.verificar.return_value = None
+            adjuntos.append(adjunto)
+        adjuntos = tuple(adjuntos)
         pendiente = {"tipo": "dialog", "objeto": MagicMock(), "handler": lambda _: None,
                      "mensaje": "¿Confirma enviar el descargo?"}
         registrar = MagicMock()
@@ -102,7 +111,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
     def test_solo_enviar_carga_documentos_sin_confirmar_ni_reservar(self):
         with tempfile.TemporaryDirectory() as temp:
             adjuntar, primera, aceptar, cancelar, estado, browser, motor = self.ejecutar(
-                Path(temp), [], enviar=True, confirmar_final=False)
+                Path(temp), ["CARGAR 01-001"], enviar=True, confirmar_final=False)
             adjuntar.assert_called_once()
             primera.assert_not_called()
             aceptar.assert_not_called()
@@ -114,7 +123,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
     def test_envio_completo_exige_dos_frases_y_verifica_resultado(self):
         with tempfile.TemporaryDirectory() as temp:
             adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
-                Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-001"],
+                Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-001"],
                 enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
             primera.assert_called_once()
@@ -125,7 +134,8 @@ class NavegadorSupervisadoTest(unittest.TestCase):
     def test_rechazo_de_primera_frase_no_reserva_ni_pulsa(self):
         with tempfile.TemporaryDirectory() as temp:
             adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
-                Path(temp), ["ENVIAR 01-002"], enviar=True, confirmar_final=True)
+                Path(temp), ["CARGAR 01-001", "ENVIAR 01-002"],
+                enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
             primera.assert_not_called()
             aceptar.assert_not_called()
@@ -135,12 +145,20 @@ class NavegadorSupervisadoTest(unittest.TestCase):
     def test_rechazo_de_segunda_frase_cancela_y_marca_revision(self):
         with tempfile.TemporaryDirectory() as temp:
             _, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
-                Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-002"],
+                Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-002"],
                 enviar=True, confirmar_final=True)
             primera.assert_called_once()
             cancelar.assert_called_once()
             aceptar.assert_not_called()
             self.assertEqual(estado, Estado.REVISAR.value)
+
+    def test_rechazo_revision_previa_no_carga_ni_reserva(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adjuntar, primera, _aceptar, _cancelar, estado, _, _ = self.ejecutar(
+                Path(temp), ["CARGAR 01-002"], enviar=True, confirmar_final=True)
+            adjuntar.assert_not_called()
+            primera.assert_not_called()
+            self.assertIsNone(estado)
 
 
 if __name__ == "__main__":

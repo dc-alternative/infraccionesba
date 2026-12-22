@@ -18,6 +18,7 @@ from .lote import documentos
 class Archivo:
     ruta: Path
     sha256: str
+    rol: str = ""
 
     def verificar(self):
         if self.ruta.is_symlink() or digest(self.ruta) != self.sha256:
@@ -91,12 +92,14 @@ def preparar_archivos(base, caso, formato="jpg", salida=Path("var/adjuntos")):
     salida.mkdir(parents=True, exist_ok=True)
     final = salida / uuid4().hex
     resultado = []
+    roles = ("descargo", "dni", "cedula") if len(fuentes) == 3 else ()
     with TemporaryDirectory(dir=salida) as temporal:
         raiz = Path(temporal)
         paquete = raiz / "paquete"
         paquete.mkdir(mode=0o700)
         vistos = set()
         for indice, fuente in enumerate(fuentes, 1):
+            rol = roles[indice - 1] if roles else f"adjunto_{indice}"
             extension = fuente.suffix.lower()
             if extension not in (".jpg", ".jpeg", ".pdf"):
                 raise ValueError("FORMATO_INVALIDO")
@@ -111,11 +114,11 @@ def preparar_archivos(base, caso, formato="jpg", salida=Path("var/adjuntos")):
                 cantidad = paginas(copia)
                 if formato == "jpg":
                     for jpg in convertir(copia, paquete, prefijo, cantidad):
-                        resultado.append(Archivo(final / jpg.name, digest(jpg)))
+                        resultado.append(Archivo(final / jpg.name, digest(jpg), rol))
                     continue
             else:
                 validar_jpg(copia)
             copia.rename(paquete / copia.name)
-            resultado.append(Archivo(final / copia.name, firma))
+            resultado.append(Archivo(final / copia.name, firma, rol))
         paquete.rename(final)
     return tuple(resultado)

@@ -39,6 +39,8 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
         "fecha_utc": datetime.now(timezone.utc).isoformat(),
         "captura": imagen or None,
         "documentos_sha256": [a.sha256 for a in archivos],
+        "documentos": [{"rol": a.rol, "archivo": a.ruta.name, "sha256": a.sha256}
+                       for a in archivos],
     })
     temporal = manifiesto.with_suffix(".tmp")
     temporal.write_text(json.dumps({"version": 1, "eventos": eventos},

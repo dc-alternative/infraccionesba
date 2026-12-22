@@ -102,12 +102,16 @@ Los archivos quedan en disco hasta que los retires. Mantené el acceso restringi
 Si usás `portal --preparar` con adjuntos, el programa prepara los archivos antes
 de iniciar sesión y comprueba su integridad antes de seleccionar el acta.
 El comando `adjuntos` por sí solo nunca abre el portal.
-La carga automática y las dos confirmaciones están implementadas y cubiertas
-por pruebas simuladas. `--enviar` carga los tres adjuntos y se detiene antes
-del primer botón de confirmación. `--confirmar-final` habilita el flujo completo,
-que pide escribir `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la consola.
-El portal real aún debe validar formatos, límites,
-señales de carga y el acuse de presentación. Si aparece la constitución del
+La carga automática y sus barreras están cubiertas por pruebas simuladas.
+Antes de cargar, la app vuelve a verificar la integridad y los roles de los tres
+archivos, muestra nombres, tamaños y hashes, y pide revisar visualmente su
+contenido, legibilidad, titular, dominio, acta, importe y autorización. Para
+continuar exige `CARGAR <acta>`. `--enviar` carga los tres adjuntos y se detiene
+antes del primer botón de confirmación. `--confirmar-final` habilita el flujo
+completo, que pide además `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la
+consola. Las frases son una aprobación explícita del operador, no una validación
+automática del contenido jurídico de los documentos. El portal real aún debe
+validar formatos, límites, señales de carga y el acuse de presentación. Si aparece la constitución del
 Domicilio Vial Electrónico, el programa pausa y solicita revisión humana. No
 completa ni confirma ese trámite. Si el operador lo resuelve manualmente en el navegador y este
 llega a Mi Web, la aplicación retoma la consulta. Si no, se detiene sin seleccionar

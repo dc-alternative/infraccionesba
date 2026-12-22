@@ -68,13 +68,20 @@ def completar(pagina, caso, iniciar=False):
 
 
 def solicitar_confirmacion_operador(acta, accion, entrada=None):
-    if accion not in ("ENVIAR", "CONFIRMAR"):
+    if accion not in ("CARGAR", "ENVIAR", "CONFIRMAR"):
         raise ValueError("ACCION_CONFIRMACION_INVALIDA")
     frase = f"{accion} {acta}"
     entrada = entrada or input
+    instrucciones = {
+        "CARGAR": ("Antes de cargar, revisá visualmente el descargo, DNI y cédula, "
+                   "su legibilidad y correspondencia con el titular y el dominio. "
+                   "Confirmá además que acta, importe y autorización son correctos. "),
+        "ENVIAR": "Los tres archivos ya están cargados. ",
+        "CONFIRMAR": "Revisá el mensaje de confirmación del portal. ",
+    }
     try:
         respuesta = entrada(
-            f"Escribí exactamente '{frase}' para autorizar esta etapa del acta: ")
+            f"{instrucciones[accion]}Escribí exactamente '{frase}' para continuar: ")
     except EOFError as exc:
         raise ValueError(f"CONFIRMACION_{accion}_REQUIERE_OPERADOR") from exc
     if respuesta.strip() != frase:
@@ -160,8 +167,22 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                         if enviar:
                             fase = "ADJUNTAR_DOCUMENTOS"
                             from .descargo import adjuntar_archivos
+                            from .adjuntos import digest
+                            print("REVISIÓN PREVIA A LA CARGA", flush=True)
+                            print(f"Acta: {caso.actas[0]} | dominio: {caso.patente} | "
+                                  f"causas esperadas: {caso.cantidad_causas_objetivo} | "
+                                  f"deuda objetivo: {caso.deuda_objetivo}", flush=True)
+                            for archivo in archivos:
+                                archivo.verificar()
+                                print(f"{archivo.rol}: {archivo.ruta.name} | "
+                                      f"{archivo.ruta.stat().st_size} bytes | "
+                                      f"SHA-256 {digest(archivo.ruta)}", flush=True)
+                            solicitar_confirmacion_operador(caso.actas[0], "CARGAR")
+                            registrar(evidencia, "04_revision_pre_carga",
+                                      "PAQUETE_VERIFICADO_Y_APROBADO", caso.actas[0],
+                                      archivos, pagina)
                             adjuntar_archivos(pagina, caso, archivos)
-                            registrar(evidencia, "04_adjuntos_cargados", "VERIFICADOS",
+                            registrar(evidencia, "05_adjuntos_cargados", "VERIFICADOS",
                                       caso.actas[0], archivos, pagina)
                             if not confirmar_final:
                                 print("ADJUNTOS_VERIFICADOS: no se pulsó el primer botón de "
@@ -184,7 +205,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                 try:
                                     fase = "PRIMERA_CONFIRMACION"
                                     pendiente = iniciar_confirmacion(pagina)
-                                    registrar(evidencia, "05_confirmacion_pendiente",
+                                    registrar(evidencia, "06_confirmacion_pendiente",
                                               "SEGUNDA_BARRERA_ABIERTA", caso.actas[0], archivos)
                                     fase = "SEGUNDA_CONFIRMACION"
                                     try:
@@ -195,7 +216,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                     aceptar_segunda_confirmacion(pagina, pendiente)
                                     fase = "VERIFICAR_RESULTADO"
                                     resultado = comprobar_resultado(pagina, caso)
-                                    registrar(evidencia, "06_resultado_portal", resultado,
+                                    registrar(evidencia, "07_resultado_portal", resultado,
                                               caso.actas[0], archivos, pagina)
                                     store.marcar(caso, {caso.actas[0]:
                                         Estado.PRESENTADO if resultado == "PRESENTADO"
@@ -203,7 +224,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                     print(resultado, flush=True)
                                 except Exception:
                                     store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
-                                    registrar(evidencia, "06_error_flujo", "REVISAR",
+                                    registrar(evidencia, "07_error_flujo", "REVISAR",
                                               caso.actas[0], archivos)
                                     raise
                                 finally:
