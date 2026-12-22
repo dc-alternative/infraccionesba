@@ -2,7 +2,7 @@
 
 ## Estado del material revisado
 
-La carpeta indicada para el contexto contiene un `Contexto_funcional.txt` vacío. La carpeta del caso real contiene tres imágenes JPEG. No se encontró un Excel ni un PDF de descargo. No se copió ningún documento personal al repositorio y no se inició sesión ni se interactuó con el trámite.
+La carpeta indicada para el contexto contiene un `Contexto_funcional.txt` vacío. La carpeta del caso real contiene tres imágenes JPEG. No se encontró un Excel ni un PDF de descargo. Los documentos no se copiaron al repositorio. Se abrió una sesión supervisada de solo lectura para comprobar el acceso. El portal mostró la pantalla de constitución del Domicilio Vial Electrónico antes del listado. No se seleccionó un acta, no se adjuntó documentación y no se presentó un descargo.
 
 La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Conserva los campos existentes y agrega `causas_esperadas_portal`, `deuda_objetivo`, `cantidad_causas_objetivo`, `adjunto_descargo`, `adjunto_dni` y `adjunto_cedula`. El lector busca encabezados dentro de las primeras 20 filas. En esta plantilla están en la fila 6. Los identificadores se guardan como texto, las listas de actas se separan con punto y coma, y la cantidad objetivo debe coincidir con el número de actas indicado. La deuda se expresa como importe ARS con punto decimal y dos decimales, sin separador de miles, por ejemplo `1234567.89`.
 
@@ -46,7 +46,9 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
 
-El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` abre la segunda confirmación sin aceptarla. `--confirmar-final` es un modificador explícito que permite aceptarla. El flujo reserva el acta antes de enviar y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` abre la segunda confirmación sin aceptarla. `--confirmar-final` pide además escribir exactamente `CONFIRMAR <acta>` en la consola antes de aceptarla. El flujo reserva el acta antes de enviar y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+
+En la prueba de acceso observada, el portal quedó en la pantalla de constitución del Domicilio Vial Electrónico. El programa ahora detecta ese requisito, guarda una captura privada y se detiene con `PORTAL_REQUIERE_DOMICILIO_VIAL`. No completa ni confirma el registro. Si el responsable decide resolverlo manualmente, debe cerrar esa sesión y ejecutar de nuevo la consulta supervisada antes de seleccionar actas.
 
 Para una ejecución local supervisada, el comando se amplía por etapas:
 
@@ -73,6 +75,6 @@ La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC
 - Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta revisan estos dos datos cuando se completan. Después de una consulta real, el resultado se guarda sin credenciales en SQLite y el panel muestra esperado, observado y el motivo de revisión.
 - Implementar descarga de adjuntos por ID de Drive y exportación de resultados.
 - Verificar límites de tamaño y formato aceptado por el portal. La observación anterior encontró requisito de imagen JPEG legible con nombre, firma y DNI, pero no confirmó el flujo de adjuntar ni sus límites.
-- Completar ensayo de navegador con datos ficticios y mock. Después, usar un caso real solo en un piloto supervisado, con revisión antes de cualquier envío.
+- Validar los cambios de DOM y el flujo de navegador de extremo a extremo. El siguiente ensayo debe ser supervisado, comprobar primero el listado/acta/deuda y revisar los tres adjuntos antes de cualquier confirmación.
 
 Esta preparación no acredita suficiencia jurídica de los documentos ni autorización de presentación. La revisión del contenido y la decisión de continuar corresponden al responsable autorizado.

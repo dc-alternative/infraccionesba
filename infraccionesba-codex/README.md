@@ -2,10 +2,13 @@
 
 ## Plantilla de entrada y preparación de producción
 
-La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y columnas separadas para descargo, DNI y cédula. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive y el flujo real de carga/confirmaciones siguen pendientes, por lo que la plantilla no habilita por sí sola un trámite real.
+La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y columnas separadas para descargo, DNI y cédula. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive sigue pendiente. El flujo del portal está implementado, pero su carga y presentación aún requieren validación supervisada de extremo a extremo.
 
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.
+El código del portal ya incluye consulta, selección de acta, preparación y
+verificación de tres adjuntos, dos barreras y comprobación posterior. La carga
+y presentación todavía no se validaron de extremo a extremo en el portal real.
 
 ## Portal real en Windows
 
@@ -97,8 +100,14 @@ Los archivos quedan en disco hasta que los retires. Mantené el acceso restringi
 Si usás `portal --preparar` con adjuntos, el programa prepara los archivos antes
 de iniciar sesión y comprueba su integridad antes de seleccionar el acta.
 El comando `adjuntos` por sí solo nunca abre el portal.
-La carga automática está desconectada hasta confirmar en el formulario real
-los formatos, los límites y la señal de carga completada por archivo.
+La carga automática y las dos confirmaciones están implementadas y cubiertas
+por pruebas simuladas. `--enviar` deja abierta la segunda confirmación.
+`--confirmar-final` pide además escribir `CONFIRMAR <acta>` en la consola antes
+de aceptar esa barrera. El portal real aún debe validar formatos, límites,
+señales de carga y el acuse de presentación. Si aparece la constitución del
+Domicilio Vial Electrónico, el programa se detiene y registra el motivo. No
+completa ni confirma ese trámite. Después de resolverlo manualmente, cerrá Edge
+y ejecutá de nuevo la consulta supervisada.
 
 ## Prueba local en Windows
 
@@ -180,7 +189,7 @@ para verificar duplicados. El catálogo portal.csv es independiente del Excel.
 ## Estado actual
 - Especificación funcional, arquitectura, contrato de datos, backlog y criterios de aceptación.
 - Núcleo Python, control persistente de estados, validación de Excel, ejecución simulada y pruebas unitarias.
-- Adaptación de lectura de Drive y consulta del portal implementadas. Faltan el flujo de descargos y la presentación real.
+- Panel, lectura de Excel/Drive, consulta del portal y flujo de descargo implementados. La carga y presentación reales siguen pendientes de validación de extremo a extremo.
 - El video fue analizado visualmente; no se analizó el audio ni se inspeccionó el DOM real. No se incluyen credenciales, identificadores reales ni el video.
 
 ## Empezar con Codex

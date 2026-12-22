@@ -11,6 +11,7 @@ from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_arch
                                      objetivo, preparar)
 from infraccionesba.adjuntos import Archivo, digest
 from infraccionesba.domain import Acta, Caso
+from infraccionesba.navegador import solicitar_confirmacion_final
 
 
 class PruebaDescargo(unittest.TestCase):
@@ -107,6 +108,17 @@ class PruebaDescargo(unittest.TestCase):
         dialogo.accept.assert_not_called()
         aceptar_segunda_confirmacion(self.p,pendiente)
         dialogo.accept.assert_called_once_with()
+
+    def test_confirmacion_final_exige_acta_exacta_en_consola(self):
+        solicitar_confirmacion_final("01-001", lambda _: "CONFIRMAR 01-001")
+        for respuesta in ("si", "CONFIRMAR 01-002", " CONFIRMAR 01-001 "):
+            if respuesta == " CONFIRMAR 01-001 ":
+                solicitar_confirmacion_final("01-001", lambda _: respuesta)
+            else:
+                with self.assertRaisesRegex(ValueError, "CONFIRMACION_FINAL_NO_COINCIDE"):
+                    solicitar_confirmacion_final("01-001", lambda _: respuesta)
+        with self.assertRaisesRegex(ValueError, "CONFIRMACION_FINAL_REQUIERE_OPERADOR"):
+            solicitar_confirmacion_final("01-001", lambda _: (_ for _ in ()).throw(EOFError()))
 
     def test_no_marca_presentado_sin_acta_y_acuse(self):
         self.fila.count.return_value=0

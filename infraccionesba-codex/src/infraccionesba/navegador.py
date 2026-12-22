@@ -67,6 +67,18 @@ def completar(pagina, caso, iniciar=False):
         pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
 
 
+def solicitar_confirmacion_final(acta, entrada=input):
+    frase = f"CONFIRMAR {acta}"
+    try:
+        respuesta = entrada(
+            "La segunda confirmación presentará el descargo del acta "
+            f"{acta}. Escribí exactamente '{frase}' para continuar: ")
+    except EOFError as exc:
+        raise ValueError("CONFIRMACION_FINAL_REQUIERE_OPERADOR") from exc
+    if respuesta.strip() != frase:
+        raise ValueError("CONFIRMACION_FINAL_NO_COINCIDE")
+
+
 def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
           enviar=False, confirmar_final=False):
     try:
@@ -124,6 +136,8 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                             adjuntar_archivos(pagina, caso, archivos)
                             registrar(evidencia, "04_adjuntos_cargados", "VERIFICADOS",
                                       caso.actas[0], archivos, pagina)
+                            if confirmar_final:
+                                solicitar_confirmacion_final(caso.actas[0])
                             store = Store(Path(os.environ.get(
                                 "INFRACCIONES_DB", "var/operacion.sqlite")))
                             reservado = store.reservar(caso)

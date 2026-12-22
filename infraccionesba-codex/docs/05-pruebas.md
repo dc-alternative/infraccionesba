@@ -29,6 +29,8 @@ La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
 
+La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y termina con `PORTAL_REQUIERE_DOMICILIO_VIAL`, en vez de esperar el listado hasta agotar el tiempo. No completa ese requisito. La confirmación final también exige escribir `CONFIRMAR <acta>` en la consola, además del modificador `--confirmar-final`.
+
 La conciliación de una consulta del portal queda guardada por caso. El panel
 muestra dominio, cantidad de causas y deuda esperados y observados, con
 resultado `COINCIDE` o `REVISAR`. Esto solo acredita la prevalidación de la
@@ -45,8 +47,10 @@ consulta, no la carga de archivos ni la presentación de un descargo.
   desde la aplicación.
 - Verificación de acuse y descarga del comprobante PDF. El flujo queda en
   `REVISAR` si no encuentra una confirmación inequívoca.
-- Sesión RENAPER y cambios de DOM del portal. Playwright está instalado solo en
-  `var/pydeps` para este entorno de prueba y no está incluido en la imagen Docker.
+- Sesión RENAPER, pantalla de Domicilio Vial Electrónico, formatos/límites de
+  carga, señales de carga y cambios de DOM en el portal. Playwright está
+  instalado solo en `var/pydeps` para este entorno de prueba y no está incluido
+  en la imagen Docker.
 - Construcción y arranque de la imagen Docker. Docker no está instalado aquí.
 
 La falta de estas pruebas impide afirmar seguridad total o preparación para
