@@ -21,7 +21,9 @@ importada. También hay fixtures Drive para paginación, archivo dentro/fuera de
 la carpeta autorizada, descarga atómica, sincronización idempotente y errores
 del panel con/sin autenticación. Los ensayos sintéticos del ciclo de archivos
 convierten un PDF de dos páginas, mantienen intactos los originales y verifican
-las huellas de los tres documentos.
+las huellas de los tres documentos. La vista por caso agrupa actas, fases y
+transiciones. `panel_demo` permite recorrer PROCESANDO, ENVIANDO y un final
+parcial de ejemplo en una SQLite aislada.
 
 La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.

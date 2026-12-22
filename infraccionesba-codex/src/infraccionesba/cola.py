@@ -77,5 +77,5 @@ def listar(db):
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='trabajos'"
         ).fetchone()
         return [] if not existe else [dict(r) for r in con.execute(
-            "SELECT caso,acta,patente,estado,codigo,actualizado FROM trabajos "
+            "SELECT caso,acta,patente,estado,codigo,fuente,actualizado FROM trabajos "
             "ORDER BY actualizado DESC,caso,acta")]

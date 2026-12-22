@@ -41,6 +41,23 @@ def registros():
         return []
 
 
+def transiciones():
+    if not DB.exists():
+        return []
+    try:
+        with closing(sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='historial'"
+            ).fetchone()
+            if not existe:
+                return []
+            con.row_factory = sqlite3.Row
+            return [dict(r) for r in con.execute(
+                "SELECT acta,caso,estado,fecha FROM historial ORDER BY id")]
+    except sqlite3.Error:
+        return []
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -85,7 +102,7 @@ def api_cola():
     return {"items": listar(DB)}
 
 
-def agrupar_casos(trabajos, operaciones):
+def agrupar_casos(trabajos, operaciones, historial=()):
     agrupados = {}
     por_clave = {}
     for fila in trabajos:
@@ -94,7 +111,7 @@ def agrupar_casos(trabajos, operaciones):
             "acta": fila["acta"], "estado_cola": fila["estado"],
             "estado_portal": "NO_INICIADO", "estado": fila["estado"],
             "codigo": fila["codigo"], "fuente_drive": fila["fuente"] != "LOCAL",
-            "actualizado": fila["actualizado"],
+            "actualizado": fila["actualizado"], "historial": [],
         }
         por_clave[clave] = item
         agrupados.setdefault(fila["caso"], {"id_caso": fila["caso"],
@@ -108,7 +125,7 @@ def agrupar_casos(trabajos, operaciones):
             item = {"acta": fila["acta"], "estado_cola": "SIN_REGISTRO",
                     "estado_portal": fila["estado"], "estado": fila["estado"],
                     "codigo": "", "fuente_drive": False,
-                    "actualizado": fila["actualizado"]}
+                    "actualizado": fila["actualizado"], "historial": []}
             por_clave[clave] = item
             agrupados.setdefault(fila["caso"], {"id_caso": fila["caso"],
                 "dominio": "", "actas": [], "fuentes_drive": set()})["actas"].append(item)
@@ -116,6 +133,11 @@ def agrupar_casos(trabajos, operaciones):
             item["estado_portal"] = fila["estado"]
             item["estado"] = fila["estado"]
             item["actualizado"] = fila["actualizado"] or item["actualizado"]
+    for transicion in historial:
+        item = por_clave.get((transicion["caso"], transicion["acta"]))
+        if item is not None:
+            item["historial"].append({"estado": transicion["estado"],
+                                      "fecha": transicion["fecha"]})
     resultado = []
     for caso in agrupados.values():
         estados = [item["estado"] for item in caso["actas"]]
@@ -165,7 +187,7 @@ def agrupar_casos(trabajos, operaciones):
 
 def casos_seguimiento():
     from .cola import listar
-    return agrupar_casos(listar(DB), registros())
+    return agrupar_casos(listar(DB), registros(), transiciones())
 
 
 @app.get("/api/casos", dependencies=[Depends(autenticar)])
@@ -207,6 +229,9 @@ def api_importar_cola(file_id: str = Query(min_length=10, max_length=200)):
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(autenticar)])
 def inicio():
     items = registros()
+    demo_banner = ("<p class='warning'><strong>DEMO LOCAL · DATOS FICTICIOS.</strong> "
+                   "Los estados que ves son simulados y no tienen valor oficial.</p>"
+                   if os.environ.get("INFRACCIONES_DEMO") == "1" else "")
     filas = "".join(
         "<tr>" + "".join(f"<td>{html.escape(str(x or ''))}</td>" for x in (
             r["caso"], r["acta"], r["estado"], r["actualizado"])) + "</tr>"
@@ -226,6 +251,10 @@ def inicio():
         acta_rows = "".join(
             "<tr>" + "".join(f"<td>{html.escape(str(acta.get(k) or ''))}</td>"
                               for k in ("acta", "estado_cola", "estado_portal", "estado", "codigo"))
+            + f'<td><details><summary>{len(acta["historial"])} cambios</summary><ol>'
+            + "".join(f'<li>{html.escape(str(h["estado"]))} · '
+                      f'{html.escape(str(h["fecha"] or ""))}</li>' for h in acta["historial"])
+            + "</ol></details></td>"
             + "</tr>" for acta in caso["actas"])
         fase_items = "".join(
             f'<li><strong>{html.escape(fase["nombre"])}</strong> '
@@ -238,7 +267,7 @@ def inicio():
 <p>Último movimiento: {html.escape(caso['actualizado'] or 'Sin fecha registrada')} ·
 Fuentes Drive: {caso['fuentes_drive']}</p><h3>Avance por fase</h3><ol>{fase_items}</ol>
 <h3>Actas de este caso</h3><div class="scroll"><table><thead><tr><th>Acta objetivo</th>
-<th>Validación/cola</th><th>Portal</th><th>Estado visible</th><th>Motivo</th></tr></thead>
+<th>Validación/cola</th><th>Portal</th><th>Estado visible</th><th>Motivo</th><th>Transiciones</th></tr></thead>
 <tbody>{acta_rows}</tbody></table></div></details>""")
     return f"""<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Seguimiento</title>
@@ -248,6 +277,7 @@ th{{background:#233b50;color:white;text-align:left}}td,th{{padding:12px;border-b
 .case summary{{display:flex;justify-content:space-between;gap:20px;cursor:pointer}}
 .scroll{{overflow-x:auto}}input{{padding:10px;min-width:260px}}.warning{{background:#fff5d6;padding:14px}}
 </style><h1>Seguimiento por caso</h1>
+{demo_banner}
 <p class="note">Vista de seguimiento. No procesa lotes ni envía descargos.</p>
 <p class="warning">El estado de adjuntos, portal y evidencia solo se completa cuando esa fase queda integrada y registrada. Una fase pendiente no significa que se haya ejecutado.</p>
 <form method="post" action="/api/drive/sync"><button>Sincronizar Excel desde Drive</button></form>

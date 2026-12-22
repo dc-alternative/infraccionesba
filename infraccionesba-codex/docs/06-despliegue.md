@@ -14,6 +14,36 @@ evidencia— se marcan como pendientes o no iniciadas, nunca como completadas.
 
 ## Prueba local y exportación
 
+Para cargar el panel con un caso 100% ficticio y recorrer sus estados sin
+portal ni Drive, usá una base separada:
+
+```powershell
+python -m infraccionesba.panel_demo crear --work-dir var/panel-demo
+$env:INFRACCIONES_DB = (Resolve-Path var/panel-demo/operacion.sqlite).Path
+$env:WEB_USER = "demo"
+$env:WEB_PASSWORD = "solo-para-prueba-local"
+$env:INFRACCIONES_DEMO = "1"
+python -m uvicorn infraccionesba.web:app --host 127.0.0.1 --port 8081
+```
+
+Abrí `http://127.0.0.1:8081/` e iniciá sesión con las credenciales de prueba.
+En otra terminal, con la misma carpeta del proyecto, avanzá los estados y
+actualizá la página:
+
+```powershell
+python -m infraccionesba.panel_demo avanzar --work-dir var/panel-demo --paso procesando
+python -m infraccionesba.panel_demo avanzar --work-dir var/panel-demo --paso enviando
+python -m infraccionesba.panel_demo avanzar --work-dir var/panel-demo --paso final
+```
+
+El estado final deliberadamente muestra una acta `PRESENTADO` y otra
+`REVISAR`, para ilustrar una resolución parcial y su historial. No tiene valor
+oficial y no se conecta al portal. Para empezar de cero, creá otro directorio
+vacío en `var/`.
+
+Este demo no comparte base con Docker ni con la base real. No apuntes
+`INFRACCIONES_DB` de producción a `var/panel-demo/operacion.sqlite`.
+
 En una máquina con Docker Desktop o Docker Engine, desde la carpeta del
 proyecto:
 
