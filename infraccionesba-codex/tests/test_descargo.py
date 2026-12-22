@@ -57,6 +57,17 @@ class PruebaDescargo(unittest.TestCase):
                          "DESCARGO_HABILITADO")
         self.enlace.click.assert_not_called()
 
+    def test_acuse_explicito_de_presentacion_cuenta_aunque_la_fila_desaparezca(self):
+        modal = MagicMock()
+        modal.count.return_value = 1
+        modal.inner_text.return_value = (
+            "Su descargo fue debidamente presentado y toda resolución se comunicará")
+        self.p.locator.side_effect = lambda selector: (
+            modal if selector == ".modal:visible" else MagicMock())
+        with patch("infraccionesba.descargo.comprobar_error_carga"):
+            resultado = comprobar_resultado(self.p, self.caso_produccion)
+        self.assertEqual(resultado, "PRESENTADO")
+
     def test_reutiliza_acta_que_ya_quedo_en_descargos_sin_agregar_otra(self):
         tab = MagicMock()
         tab.count.return_value = 1

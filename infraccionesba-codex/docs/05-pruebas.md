@@ -213,3 +213,17 @@ la reserva es recuperable antes de cargar archivos. Los estados `ENVIANDO` y
 `PRESENTADO`, y las actas pertenecientes a otro caso, siguen bloqueados. Las
 94 pruebas automatizadas pasan. La nueva ruta aún requiere su comprobación
 E2E en el portal.
+
+## Resultado E2E de AF536FS · 2026-12-22
+
+La aplicación completó las tres confirmaciones del flujo. El portal mostró el
+acuse «Su descargo fue debidamente presentado». El verificador anterior buscó
+la fila del acta en el listado, que ya no estaba tras la presentación, y dejó
+el resultado en `REVISAR`. Se corrigió la verificación para reconocer ese
+acuse explícito y se añadió una prueba automatizada. La suite completa pasó
+con 95 pruebas.
+
+El estado local se reconcilió a `PRESENTADO` a partir del acuse visible y se
+generó `respaldo-portal.pdf` usando la captura real del resultado. La evidencia
+privada permanece bajo `var/evidencia/` y está excluida de Git porque contiene
+documentación personal. No se debe volver a enviar esta acta.

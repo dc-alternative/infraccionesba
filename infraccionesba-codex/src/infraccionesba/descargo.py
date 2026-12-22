@@ -375,6 +375,11 @@ def comprobar_resultado(pagina, caso, timeout_ms=12000):
     verificar(pagina)
     pagina.wait_for_timeout(timeout_ms)
     comprobar_error_carga(pagina)
+    modal = pagina.locator(".modal:visible")
+    if modal.count() == 1:
+        acuse = texto_normalizado(modal.inner_text())
+        if "su descargo fue debidamente presentado" in acuse:
+            return "PRESENTADO"
     filas = pagina.locator(".inf-head:visible").filter(
         has=pagina.get_by_text(caso.actas[0], exact=True))
     if filas.count() != 1:
