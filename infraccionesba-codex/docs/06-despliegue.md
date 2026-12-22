@@ -2,8 +2,8 @@
 
 ## Alcance de esta imagen
 
-La imagen contiene el panel de seguimiento, la sincronización manual de Excel
-desde Drive y la cola validada. Incluye la biblioteca cliente de Drive y
+La imagen contiene el panel de seguimiento, la sincronización de Excel desde
+Drive, la validación y la importación idempotente a la cola. Incluye la biblioteca cliente de Drive y
 Poppler para preparación local. Incluye el bundle local de Motion y el nuevo
 contrato Excel para adjuntos de identidad en dos fotos combinadas o cuatro
 fotos separadas. No ejecuta descargos en el portal ni confirma formularios.
@@ -64,8 +64,8 @@ el ID de carpeta. Para exportar una imagen transportable ejecutá:
 .\EmpaquetarImagen.ps1
 ```
 
-El script construye `infraccionesba:0.2.0`, lo guarda en
-`dist/infraccionesba-0.2.0.tar` y genera su archivo SHA-256. `dist/` se excluye
+El script construye `infraccionesba:0.3.0`, lo guarda en
+`dist/infraccionesba-0.3.0.tar` y genera su archivo SHA-256. `dist/` se excluye
 de Git. Transferí el TAR, su checksum y `compose.server.yaml` por un canal
 administrado. No envíes `.env` ni el JSON de cuenta de servicio junto con la
 imagen.
@@ -75,8 +75,8 @@ imagen.
 En una carpeta privada del servidor, verificá el checksum y cargá la imagen:
 
 ```bash
-sha256sum -c infraccionesba-0.2.0.tar.sha256
-docker image load --input infraccionesba-0.2.0.tar
+sha256sum -c infraccionesba-0.3.0.tar.sha256
+docker image load --input infraccionesba-0.3.0.tar
 ```
 
 Copiá `compose.server.yaml`, creá `.env` a partir de `.env.example` y colocá
@@ -103,8 +103,20 @@ TAR, actualizá la etiqueta en `compose.server.yaml` si cambia la versión y
 recreá el servicio. No ejecutes `docker compose down -v` en un entorno con
 datos, porque elimina el volumen.
 
-El panel es de seguimiento. Una sincronización valida Excel y agrega filas a
-la cola, pero todavía no descarga los adjuntos referenciados ni procesa casos.
+La Torre de Control ofrece «Sincronizar y validar Excel», que actualiza todos
+los XLSX de la carpeta compartida e importa las filas válidas a la cola. La
+operación es idempotente. Los cambios en filas ya importadas quedan bloqueados
+para revisión y los Excel inválidos aparecen como revisión. `DRIVE_SYNC_AT`
+permite programar esta sincronización diaria en hora argentina con formato
+`HH:MM`. El ejemplo de servidor queda en `02:00`, se puede cambiar en `.env`.
+La programación sincroniza e importa datos. No ejecuta presentaciones en el
+portal. La aplicación todavía no descarga adjuntos por sus referencias de
+Drive ni conecta un worker del portal a la cola, por lo que no se deben
+programar descargos automáticos con esta versión.
+
+La carpeta compartida debe tener Excel con los datos y referencias esperados.
+El secreto de Drive usa acceso de lectura. Debe compartirse la carpeta con la
+cuenta de servicio y completarse `DRIVE_FOLDER_ID` antes de sincronizar.
 El estado saludable del contenedor solo acredita que responde `/health`, no
 que Drive o el portal estén disponibles.
 

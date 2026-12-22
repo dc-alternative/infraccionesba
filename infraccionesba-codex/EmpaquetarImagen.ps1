@@ -14,9 +14,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "Docker CLI está instalado, pero el motor no responde. Iniciá Docker y repetí."
 }
 
-$tag = "infraccionesba:0.2.0"
+$tag = "infraccionesba:0.3.0"
 $destino = Join-Path $PSScriptRoot "dist"
-$archivo = Join-Path $destino "infraccionesba-0.2.0.tar"
+$archivo = Join-Path $destino "infraccionesba-0.3.0.tar"
 $tempId = [guid]::NewGuid().ToString("N")
 $archivoTemporal = Join-Path $destino "infraccionesba-$tempId.tmp.tar"
 $checksumTemporal = "$archivo.sha256.tmp"
@@ -38,7 +38,7 @@ try {
 
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivoTemporal).Hash.ToLowerInvariant()
     [System.IO.File]::WriteAllText($checksumTemporal,
-        "$hash  infraccionesba-0.2.0.tar`n", [System.Text.UTF8Encoding]::new($false))
+        "$hash  infraccionesba-0.3.0.tar`n", [System.Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $archivoTemporal -Destination $archivo -Force
     Move-Item -LiteralPath $checksumTemporal -Destination "$archivo.sha256" -Force
     Write-Output "Imagen: $archivo"

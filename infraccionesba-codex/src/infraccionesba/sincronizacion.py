@@ -48,3 +48,28 @@ def sincronizar(db, inbox, servicio=None):
                 "sin_cambios": len(sin_cambios)}
     finally:
         con.close()
+
+
+def sincronizar_y_importar(db, inbox, servicio=None):
+    """Syncs Drive and validates every cached workbook into the idempotent queue."""
+    from .cola import importar
+
+    resultado = sincronizar(db, inbox, servicio)
+    with sqlite3.connect(db, timeout=15) as con:
+        archivos = con.execute(
+            "SELECT file_id,local_path FROM drive_files ORDER BY actualizado,file_id"
+        ).fetchall()
+    importaciones = []
+    for file_id, local_path in archivos:
+        try:
+            detalle = importar(db, local_path, file_id)
+            importaciones.append({"estado": "VALIDADO", **detalle})
+        except (ValueError, OSError, sqlite3.Error):
+            importaciones.append({"estado": "REVISAR", "codigo": "EXCEL_INVALIDO"})
+    resultado["archivos_procesados"] = len(importaciones)
+    resultado["importaciones"] = importaciones
+    resultado["casos_importados"] = sum(x.get("importados", 0) for x in importaciones)
+    resultado["casos_bloqueados"] = sum(x.get("bloqueados", 0) for x in importaciones)
+    resultado["filas_requieren_revision"] = sum(
+        x.get("cambios_requieren_revision", 0) for x in importaciones)
+    return resultado

@@ -187,9 +187,15 @@ de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
 registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
 exportarla a un TAR con checksum y cargarla en el servidor está en
 [Empaquetado y despliegue](docs/06-despliegue.md). `EmpaquetarImagen.ps1`
-requiere Docker y crea la imagen `infraccionesba:0.2.0` dentro de `dist/`,
+requiere Docker y crea la imagen `infraccionesba:0.3.0` dentro de `dist/`,
 con plataforma `linux/amd64` por defecto. Este entorno no tiene Docker CLI ni
 motor accesible, por lo que el TAR todavía no fue construido.
+
+La Torre de Control permite sincronizar y validar todas las planillas Excel de
+Drive, e importar sus filas válidas a la cola. En el servidor, `DRIVE_SYNC_AT`
+programa ese proceso diario en hora argentina y queda en `02:00` por defecto.
+Ese horario no presenta descargos. El worker de portal y la descarga de
+adjuntos referenciados todavía no están integrados a la cola.
 
 Con Python 3.11 o superior y openpyxl instalado, abrí `Probar.cmd` con doble clic.
 El primer inicio crea y aprueba automáticamente un lote ficticio nuevo. Los siguientes

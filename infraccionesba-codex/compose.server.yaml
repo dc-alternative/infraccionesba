@@ -1,6 +1,6 @@
 services:
   web:
-    image: infraccionesba:0.2.0
+    image: infraccionesba:0.3.0
     init: true
     ports:
       - "127.0.0.1:8080:8080"
@@ -10,6 +10,7 @@ services:
       WEB_PASSWORD: ${WEB_PASSWORD:?Define WEB_PASSWORD en .env}
       DRIVE_FOLDER_ID: ${DRIVE_FOLDER_ID:?Define DRIVE_FOLDER_ID en .env}
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/drive-service-account.json
+      DRIVE_SYNC_AT: ${DRIVE_SYNC_AT:-02:00}
     volumes:
       - operacion:/data
       - ./secrets:/run/secrets:ro

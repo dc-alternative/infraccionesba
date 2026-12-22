@@ -8,6 +8,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi import Depends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -17,8 +18,20 @@ from fastapi.staticfiles import StaticFiles
 from fastapi import Query
 import secrets
 from contextlib import closing
+from .programacion import ProgramadorDrive, horario_configurado, ultima_ejecucion
 
-app = FastAPI(title="Torre de Control · InfraccionesBA")
+
+@asynccontextmanager
+async def lifespan(_app):
+    hora = horario_configurado(os.environ.get("DRIVE_SYNC_AT", ""))
+    programador = ProgramadorDrive(DB, DB.parent / "inbox", hora)
+    programador.iniciar()
+    try:
+        yield
+    finally:
+        programador.cerrar()
+
+app = FastAPI(title="Torre de Control · InfraccionesBA", lifespan=lifespan)
 DB = Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite"))
 EVIDENCE_DIR = Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia"))
 STATIC_DIR = Path(__file__).with_name("static")
@@ -99,11 +112,19 @@ def api_actas():
 
 @app.post("/api/drive/sync", dependencies=[Depends(autenticar)])
 def api_sincronizar_drive():
-    from .sincronizacion import sincronizar
+    from .sincronizacion import sincronizar_y_importar
     try:
-        return sincronizar(DB, DB.parent / "inbox")
+        return sincronizar_y_importar(DB, DB.parent / "inbox")
     except (ValueError, KeyError, OSError, RuntimeError):
         raise HTTPException(status_code=503, detail="Sincronización Drive no disponible") from None
+
+
+@app.get("/api/programacion", dependencies=[Depends(autenticar)])
+def api_programacion():
+    return {"sincronizacion_drive": horario_configurado(
+                os.environ.get("DRIVE_SYNC_AT", "")),
+            "zona": "America/Argentina/Buenos_Aires",
+            "ultima_ejecucion": ultima_ejecucion(DB)}
 
 
 @app.get("/api/drive/files", dependencies=[Depends(autenticar)])
@@ -411,6 +432,8 @@ def api_importar_cola(file_id: str = Query(min_length=10, max_length=200)):
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(autenticar)])
 def inicio():
     casos = casos_seguimiento()
+    hora_sync = horario_configurado(os.environ.get("DRIVE_SYNC_AT", ""))
+    ultima_sync = ultima_ejecucion(DB)
     label = {
         "PRESENTADO": "Presentado", "REVISAR": "Revisar", "BLOQUEADO": "Bloqueado",
         "REGISTRADA": "PDF disponible", "EVIDENCIA_PENDIENTE": "PDF pendiente",
@@ -557,6 +580,7 @@ Validar Excel</button></li>""" for f in archivos)
 .shell{{max-width:1220px;margin:auto;padding:28px 32px 54px}}.topbar{{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:34px}}
 .brand{{display:flex;align-items:center;gap:11px}}.brand-icon{{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--teal);color:#fff;font-weight:750;letter-spacing:-.05em}}
 .brand-name{{font-weight:700}}.brand-sub{{display:block;color:var(--muted);font-size:11px}}.sync-btn{{border:1px solid #c9dad7;border-radius:10px;background:var(--surface);padding:10px 14px;color:var(--teal);font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer}}
+.sync-actions{{display:grid;justify-items:end;gap:5px}}.sync-actions small{{color:var(--muted);font-size:10px;text-align:right}}.sync-btn:disabled{{opacity:.65;cursor:wait}}
 .sync-btn:hover{{background:#edf7f4}}.intro{{margin-bottom:20px}}.intro h1{{margin:0;font-size:clamp(28px,3vw,35px);line-height:1.16;letter-spacing:-.035em}}
 .intro p{{max-width:720px;margin:7px 0 0;color:var(--muted)}}.demo-banner{{display:flex;gap:12px;align-items:center;margin:0 0 22px;padding:13px 16px;border:1px solid #e7d5a8;border-radius:12px;background:#fff8e9;color:#654d19}}
 .demo-banner>b{{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:#eedfb8}}.demo-banner strong,.demo-banner span{{display:block}}.demo-banner span{{margin-top:2px;color:#78643a;font-size:12px}}
@@ -640,7 +664,9 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 <span class="nav-caption">GESTIÓN</span><nav class="side-nav" aria-label="Navegación"><a class="active" href="#cases-title"><span>Seguimiento</span></a><a href="#drive-title"><span>Excel en Drive</span></a></nav>
 <div class="sidebar-foot"><strong>Torre de Control</strong><span>Los estados reflejan lo registrado para cada acta.</span></div></aside><main class="workspace"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
 <div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Operaciones de descargos</small></div></div>
-<form class="sync-form" method="post" action="/api/drive/sync"><button class="sync-btn" type="submit">Sincronizar Drive</button></form></header>
+<div class="sync-actions"><button class="sync-btn" id="sync-drive" type="button" onclick="sincronizarDrive()">Sincronizar y validar Excel</button>
+<small id="sync-status" role="status">{'Automática · ' + html.escape(hora_sync) + ' ART' if hora_sync else 'Sincronización automática desactivada'}
+{' · Última ' + html.escape(str(ultima_sync.get('estado'))) + ' ' + html.escape(str(ultima_sync.get('fin') or ultima_sync.get('inicio'))) if ultima_sync else ''}</small></div></header>
 {banner}<section class="intro"><span class="eyebrow">OPERACIONES · DESCARGOS</span><h1>Torre de Control</h1><p>Seguimiento de actas, presentaciones y respaldos.</p></section>
 <section class="metrics" aria-label="Resumen">{metric_html}</section><section id="cases" aria-labelledby="cases-title">
 <div class="listing-head"><div><h2 id="cases-title">Casos en seguimiento</h2><p>El recorrido de cada acta se muestra dentro de su encargo.</p></div>
@@ -651,5 +677,6 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 <ul class="drive-list">{excel_items or '<li class="empty">No hay Excel sincronizados.</li>'}</ul></section>
 <p class="footer-note">Torre de Control · InfraccionesBA. Consulta estados y evidencias registradas.</p></main></div>
 <script src="/assets/torre-motion.js" defer></script>
-<script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}</script>
+<script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}
+async function sincronizarDrive(){{const boton=document.getElementById('sync-drive');const estado=document.getElementById('sync-status');boton.disabled=true;estado.textContent='Actualizando Drive y validando planillas…';try{{const respuesta=await fetch('/api/drive/sync',{{method:'POST',headers:{{Accept:'application/json'}}}});if(!respuesta.ok)throw new Error();const datos=await respuesta.json();estado.textContent=`${{datos.archivos_procesados}} Excel · ${{datos.casos_importados}} actas nuevas · ${{datos.casos_bloqueados}} bloqueadas · ${{datos.filas_requieren_revision}} para revisar`;window.setTimeout(()=>location.reload(),1800)}}catch{{estado.textContent='No se pudo sincronizar. Revisá Drive, su configuración y los registros.';boton.disabled=false}}}}</script>
 </html>"""
