@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 
@@ -69,13 +70,26 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None, pdf_respa
     return manifiesto
 
 
+def nombre_pdf_respaldo(caso):
+    """Builds a safe, recognizable PDF name from domain, acta, and target total."""
+    dominio = re.sub(r"[^A-Z0-9-]+", "_", caso.patente.upper()).strip("_")
+    acta = re.sub(r"[^A-Z0-9-]+", "_", caso.actas[0].upper()).strip("_")
+    try:
+        total = Decimal(caso.deuda_objetivo)
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError("PDF_NOMBRE_IMPORTE_INVALIDO") from None
+    if (not dominio or not acta or not total.is_finite() or total < 0):
+        raise ValueError("PDF_NOMBRE_DATOS_INVALIDOS")
+    return f"{dominio}_{acta}_{total:.2f}.pdf"
+
+
 def generar_pdf_respaldo(browser_type, pagina, caso, resultado, ruta, canal="chrome"):
     """Crea un PDF privado de la página verificada para entregar como resultado."""
     if resultado != "PRESENTADO":
         raise ValueError("PDF_REQUIERE_RESULTADO_VERIFICADO")
     ruta = Path(ruta)
     ruta.mkdir(parents=True, exist_ok=True)
-    destino = ruta / "respaldo-portal.pdf"
+    destino = ruta / nombre_pdf_respaldo(caso)
     if destino.is_symlink():
         raise ValueError("PDF_DESTINO_INVALIDO")
     try:

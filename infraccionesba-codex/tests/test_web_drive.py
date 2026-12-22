@@ -52,11 +52,12 @@ class WebTest(unittest.TestCase):
                 (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
                 self.assertIsNone(web.diagnostico_acta("C1", "A1"))
                 pdf = b"%PDF-1.7\nprivate backup\n%%EOF\n"
-                pdf_path = folder / "respaldo-portal.pdf"
+                pdf_name = "AA000AA_A1_175500.00.pdf"
+                pdf_path = folder / pdf_name
                 pdf_path.write_bytes(pdf)
                 datos["eventos"].append({"etapa":"08_pdf_respaldo", "acta":"A1",
                     "resultado":"PDF_RESPALDO_GENERADO", "pdf_respaldo":{
-                    "archivo":"respaldo-portal.pdf", "bytes":len(pdf),
+                    "archivo":pdf_name, "bytes":len(pdf),
                     "sha256":hashlib.sha256(pdf).hexdigest(),
                     "fecha_utc":"2026-12-22T10:05:00+00:00"}})
                 (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
@@ -102,7 +103,7 @@ class WebTest(unittest.TestCase):
               "estado_portal":"NO_INICIADO","estado":"PENDIENTE","codigo":"VALIDADO",
               "historial":[],"diagnostico":None,
               "respaldo_pdf":{"estado":"GENERADO",
-              "archivo":"/api/evidencia/0123456789abcdef0123/respaldo-portal.pdf"}}],
+              "archivo":"/api/evidencia/0123456789abcdef0123/AA000AA_A1_175500.00.pdf"}}],
               "fases":[{"nombre":"Excel y validación","estado":"VALIDADO"},
                        {"nombre":"Adjuntos","estado":"PENDIENTE_INTEGRACION"},
                        {"nombre":"Portal","estado":"PRESENTADO"},

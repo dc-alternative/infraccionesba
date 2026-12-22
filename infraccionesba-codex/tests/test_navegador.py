@@ -84,7 +84,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             respaldo = stack.enter_context(patch.object(
                 evidencia, "generar_pdf_respaldo",
                 side_effect=ValueError("PDF_GENERACION_FALLIDA") if falla_pdf else None,
-                return_value={"archivo":"respaldo-portal.pdf","sha256":"a"*64,
+                return_value={"archivo":"AA000AA_01-001_123.45.pdf","sha256":"a"*64,
                               "bytes":32,"fecha_utc":"2026-12-22T00:00:00+00:00"}))
             stack.enter_context(patch.object(evidencia, "registrar", registrar))
             stack.enter_context(patch("builtins.input", side_effect=answers))

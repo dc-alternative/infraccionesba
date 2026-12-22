@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from infraccionesba.evidencia import carpeta, generar_pdf_respaldo, registrar
+from infraccionesba.evidencia import (carpeta, generar_pdf_respaldo,
+                                      nombre_pdf_respaldo, registrar)
 from infraccionesba.domain import Caso
 
 
@@ -29,11 +30,13 @@ class EvidenciaTest(unittest.TestCase):
                     return Browser()
             browser_type = BrowserType()
             caso = Caso("C1", "AA000AA", "12345678", "00112233445", "M",
-                        ("01-001",), "MOTIVO", ("D", "I", "C"), True)
+                        ("01-001",), "MOTIVO", ("D", "I", "C"), True,
+                        deuda_objetivo="123.45")
             meta = generar_pdf_respaldo(browser_type, Page(), caso, "PRESENTADO",
                                         Path(temp) / "evidencia")
-            archivo = Path(temp) / "evidencia" / "respaldo-portal.pdf"
+            archivo = Path(temp) / "evidencia" / "AA000AA_01-001_123.45.pdf"
             self.assertTrue(archivo.is_file())
+            self.assertEqual(meta["archivo"], archivo.name)
             self.assertEqual(archivo.read_bytes()[:5], b"%PDF-")
             self.assertEqual(meta["sha256"], __import__("hashlib").sha256(
                 archivo.read_bytes()).hexdigest())
@@ -42,7 +45,8 @@ class EvidenciaTest(unittest.TestCase):
     def test_no_genera_pdf_si_estado_no_esta_verificado(self):
         browser_type = MagicMock()
         caso = Caso("C1", "AA000AA", "12345678", "00112233445", "M",
-                    ("01-001",), "MOTIVO", ("D", "I", "C"), True)
+                    ("01-001",), "MOTIVO", ("D", "I", "C"), True,
+                    deuda_objetivo="123.45")
         with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(
                 ValueError, "PDF_REQUIERE_RESULTADO_VERIFICADO"):
             generar_pdf_respaldo(browser_type, MagicMock(), caso, "REVISAR",
@@ -56,13 +60,22 @@ class EvidenciaTest(unittest.TestCase):
             browser_type = MagicMock()
             browser_type.launch.return_value = browser
             caso = Caso("C1", "AA000AA", "12345678", "00112233445", "M",
-                        ("01-001",), "MOTIVO", ("D", "I", "C"), True)
+                        ("01-001",), "MOTIVO", ("D", "I", "C"), True,
+                        deuda_objetivo="123.45")
             page = MagicMock()
             page.screenshot.return_value = b"\x89PNG\r\n\x1a\nfixture"
             with self.assertRaisesRegex(ValueError, "PDF_RESPALDO_INVALIDO"):
                 generar_pdf_respaldo(browser_type, page, caso, "PRESENTADO",
                                      Path(temp) / "evidencia")
-            self.assertFalse((Path(temp) / "evidencia" / "respaldo-portal.pdf").exists())
+            self.assertFalse((Path(temp) / "evidencia" /
+                              "AA000AA_01-001_123.45.pdf").exists())
+
+    def test_nombre_incluye_dominio_acta_y_total_normalizado(self):
+        caso = Caso("C1", "af536fs", "12345678", "00112233445", "M",
+                    ("02-148-00216570-3",), "MOTIVO", ("D", "I", "C"), True,
+                    deuda_objetivo="175500")
+        self.assertEqual(nombre_pdf_respaldo(caso),
+                         "AF536FS_02-148-00216570-3_175500.00.pdf")
 
     def test_guarda_captura_y_manifiesto_sin_identidad(self):
         with tempfile.TemporaryDirectory() as temp:

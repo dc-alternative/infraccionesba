@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 from decimal import Decimal, InvalidOperation
 from fastapi import FastAPI, HTTPException
@@ -290,7 +291,10 @@ def respaldo_pdf_acta(caso_id, acta):
         return None
     meta = evento.get("pdf_respaldo") or {}
     nombre = meta.get("archivo")
-    archivo = carpeta / "respaldo-portal.pdf"
+    if (not isinstance(nombre, str) or not re.fullmatch(
+            r"[A-Z0-9-]+_[A-Z0-9-]+_[0-9]+\.[0-9]{2}\.pdf", nombre)):
+        return None
+    archivo = carpeta / nombre
     try:
         valido = (nombre == archivo.name and not archivo.is_symlink() and archivo.is_file()
                   and archivo.stat().st_size == meta.get("bytes")
@@ -299,7 +303,7 @@ def respaldo_pdf_acta(caso_id, acta):
         valido = False
     if valido:
         return {"estado": "GENERADO", "archivo":
-                f"/api/evidencia/{referencia}/respaldo-portal.pdf",
+                f"/api/evidencia/{referencia}/{nombre}",
                 "fecha": str(meta.get("fecha_utc", ""))}
     return {"estado": "PENDIENTE", "motivo": str(evento.get("resultado", "PDF pendiente"))}
 
@@ -329,7 +333,7 @@ def api_detalle_caso(caso_id: str):
 def api_evidencia(referencia: str, nombre: str):
     import re
     if not re.fullmatch(r"[a-f0-9]{20}", referencia) or not re.fullmatch(
-            r"(?:99_diagnostico\.png|respaldo-portal\.pdf)", nombre):
+            r"(?:99_diagnostico\.png|[A-Z0-9-]+_[A-Z0-9-]+_[0-9]+\.[0-9]{2}\.pdf)", nombre):
         raise HTTPException(status_code=404, detail="Evidencia no encontrada")
     carpeta = EVIDENCE_DIR / referencia
     archivo = carpeta / nombre

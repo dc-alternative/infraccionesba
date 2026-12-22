@@ -224,6 +224,6 @@ acuse explícito y se añadió una prueba automatizada. La suite completa pasó
 con 95 pruebas.
 
 El estado local se reconcilió a `PRESENTADO` a partir del acuse visible y se
-generó `respaldo-portal.pdf` usando la captura real del resultado. La evidencia
+generó `AF536FS_02-148-00216570-3_175500.00.pdf` usando la captura real del resultado. La evidencia
 privada permanece bajo `var/evidencia/` y está excluida de Git porque contiene
 documentación personal. No se debe volver a enviar esta acta.
