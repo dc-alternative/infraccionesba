@@ -106,9 +106,10 @@ del primer botón de confirmación. `--confirmar-final` habilita el flujo comple
 que pide escribir `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la consola.
 El portal real aún debe validar formatos, límites,
 señales de carga y el acuse de presentación. Si aparece la constitución del
-Domicilio Vial Electrónico, el programa se detiene y registra el motivo. No
-completa ni confirma ese trámite. Después de resolverlo manualmente, cerrá Edge
-y ejecutá de nuevo la consulta supervisada.
+Domicilio Vial Electrónico, el programa pausa y solicita revisión humana. No
+completa ni confirma ese trámite. Si el operador lo resuelve manualmente y Edge
+llega a Mi Web, la aplicación retoma la consulta. Si no, se detiene sin seleccionar
+actas.
 
 ## Prueba local en Windows
 

@@ -75,6 +75,28 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         store.cerrar()
         return adjuntar, primera, aceptar, cancelar, estado, browser
 
+    def test_requisito_domicilio_pausa_y_solo_reanuda_si_listado_avanza(self):
+        with patch("builtins.input", return_value=""):
+            consultar = MagicMock(side_effect=[
+                ValueError("PORTAL_REQUIERE_DOMICILIO_VIAL"), ["listado validado"]])
+            self.assertEqual(navegador.consultar_con_revision_operador(
+                MagicMock(), consultar), ["listado validado"])
+            self.assertEqual(consultar.call_count, 2)
+
+    def test_domicilio_sin_resolver_no_avanza(self):
+        with patch("builtins.input", return_value=""):
+            consultar = MagicMock(side_effect=[
+                ValueError("PORTAL_REQUIERE_DOMICILIO_VIAL"),
+                ValueError("PORTAL_REQUIERE_DOMICILIO_VIAL")])
+            with self.assertRaisesRegex(ValueError, "DOMICILIO_VIAL_SIGUE_PENDIENTE"):
+                navegador.consultar_con_revision_operador(MagicMock(), consultar)
+
+    def test_domicilio_sin_terminal_se_detiene(self):
+        consultar = MagicMock(side_effect=ValueError("PORTAL_REQUIERE_DOMICILIO_VIAL"))
+        with patch("builtins.input", side_effect=EOFError()):
+            with self.assertRaisesRegex(ValueError, "DOMICILIO_VIAL_REQUIERE_OPERADOR"):
+                navegador.consultar_con_revision_operador(MagicMock(), consultar)
+
     def test_solo_enviar_carga_documentos_sin_confirmar_ni_reservar(self):
         with tempfile.TemporaryDirectory() as temp:
             adjuntar, primera, aceptar, cancelar, estado, browser = self.ejecutar(

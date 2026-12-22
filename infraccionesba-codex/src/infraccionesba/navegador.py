@@ -81,6 +81,30 @@ def solicitar_confirmacion_operador(acta, accion, entrada=None):
         raise ValueError(f"CONFIRMACION_{accion}_NO_COINCIDE")
 
 
+def consultar_con_revision_operador(pagina, consultar, entrada=None):
+    """Pausa ante el requisito legal y reanuda solo si Edge ya avanzó."""
+    try:
+        return consultar(pagina)
+    except ValueError as exc:
+        if str(exc) != "PORTAL_REQUIERE_DOMICILIO_VIAL":
+            raise
+    print("El portal pide constituir el Domicilio Vial Electrónico. "
+          "La aplicación no lo registra. Revisá la autorización y Edge. "
+          "Continuá solo después de resolverlo manualmente; Ctrl+C cancela.",
+          flush=True)
+    entrada = entrada or input
+    try:
+        entrada("Cuando Edge ya muestre Mi Web, presioná Enter para verificar: ")
+    except EOFError as exc:
+        raise ValueError("DOMICILIO_VIAL_REQUIERE_OPERADOR") from exc
+    try:
+        return consultar(pagina)
+    except ValueError as exc:
+        if str(exc) == "PORTAL_REQUIERE_DOMICILIO_VIAL":
+            raise ValueError("DOMICILIO_VIAL_SIGUE_PENDIENTE") from None
+        raise
+
+
 def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
           enviar=False, confirmar_final=False):
     try:
@@ -104,7 +128,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                 if caso and iniciar:
                     from .consulta import consultar, informe
                     fase = "CONSULTA_LISTADO"
-                    multas = consultar(pagina)
+                    multas = consultar_con_revision_operador(pagina, consultar)
                     ruta = informe(multas, caso)
                     from .store import Store
                     store = Store(Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite")))
