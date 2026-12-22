@@ -1,6 +1,7 @@
 """Preparación local de documentos. Sin acceso al navegador ni a la red."""
 from dataclasses import dataclass
 import hashlib
+from io import BytesIO
 import os
 from pathlib import Path
 import re
@@ -64,8 +65,37 @@ def validar_jpg(ruta):
         raise ValueError("JPEG_INVALIDO") from None
 
 
+def comprimir_jpeg(ruta, limite=480_000):
+    """Keeps a legible JPEG under the portal's observed 500 KB limit."""
+    ruta = Path(ruta)
+    validar_jpg(ruta)
+    if ruta.stat().st_size <= limite:
+        return
+    try:
+        with Image.open(ruta) as fuente:
+            fuente.load()
+            imagen = fuente.convert("RGB")
+        for ancho in (2200, 2000, 1800, 1600, 1400):
+            candidata = imagen.copy()
+            candidata.thumbnail((ancho, ancho * 2), Image.Resampling.LANCZOS)
+            for calidad in (82, 78, 74, 70):
+                salida = BytesIO()
+                candidata.save(salida, format="JPEG", quality=calidad,
+                               optimize=True, progressive=True)
+                datos = salida.getvalue()
+                if len(datos) <= limite:
+                    temporal = ruta.with_name(ruta.name + ".tmp")
+                    temporal.write_bytes(datos)
+                    os.replace(temporal, ruta)
+                    validar_jpg(ruta)
+                    return
+    except (OSError, Image.DecompressionBombError):
+        raise ValueError("JPEG_INVALIDO") from None
+    raise ValueError("JPEG_SUPERA_LIMITE_PORTAL")
+
+
 def convertir(pdf, destino, prefijo, cantidad):
-    poppler("pdftoppm", "-jpeg", "-jpegopt", "quality=94", "-scale-to", "3508",
+    poppler("pdftoppm", "-jpeg", "-jpegopt", "quality=90", "-scale-to", "3508",
             pdf, destino / prefijo)
     por_numero = {}
     for imagen in destino.glob(f"{prefijo}-*.jpg"):
@@ -78,6 +108,7 @@ def convertir(pdf, destino, prefijo, cantidad):
     for numero in sorted(por_numero):
         imagen = por_numero[numero]
         validar_jpg(imagen)
+        comprimir_jpeg(imagen)
         yield imagen
 
 
@@ -118,6 +149,9 @@ def preparar_archivos(base, caso, formato="jpg", salida=Path("var/adjuntos")):
                     continue
             else:
                 validar_jpg(copia)
+                if formato == "jpg":
+                    comprimir_jpeg(copia)
+                    firma = digest(copia)
             copia.rename(paquete / copia.name)
             resultado.append(Archivo(final / copia.name, firma, rol))
         paquete.rename(final)

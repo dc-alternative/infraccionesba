@@ -9,8 +9,10 @@ import tempfile
 from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_archivos,
                                      aceptar_advertencia_pago_voluntario,
                                      cancelar_segunda_confirmacion,
-                                     agregar, comprobar_resultado, iniciar_confirmacion,
+                                     agregar, cargar_en_control, comprobar_resultado,
+                                     iniciar_confirmacion,
                                      objetivo, preparar, seleccionar_o_reutilizar,
+                                     seleccionar_motivo,
                                      retirar_seleccion_pendiente,
                                      resolver_advertencia_pago_voluntario,
                                      texto_advierte_perdida_beneficio, verificar_elegibilidad)
@@ -26,13 +28,15 @@ class PruebaDescargo(unittest.TestCase):
         self.multas = [Acta("01-001", "AA000AA", True), Acta("01-002", "BB000BB", True)]
         self.listado = [MagicMock(acta=m.id_acta, dominio=m.patente) for m in self.multas]
         self.p = MagicMock(url="https://infraccionesba.gba.gob.ar/mi-web")
+        self.p.locator.return_value.inner_text.return_value = ""
         self.fila = self.p.locator.return_value.filter.return_value
         self.fila.count.return_value = 1
         self.fila.inner_text.return_value = "Dominio: AA000AA"
         self.enlace = self.fila.locator.return_value
         self.enlace.count.return_value = 1
         self.caso_produccion = replace(
-            self.caso, adjuntos=("descargo", "dni", "cedula"),
+            self.caso, motivo="DESCARGO_GENERICO",
+            adjuntos=("descargo", "dni", "cedula"),
             causas_esperadas_portal="1", deuda_objetivo="123.45",
             cantidad_causas_objetivo="1")
         self.listado_importes = [
@@ -116,21 +120,28 @@ class PruebaDescargo(unittest.TestCase):
             agregar(self.p, self.caso, self.listado)
         self.enlace.click.assert_not_called()
 
-    def test_advertencia(self):
-        tab_0, tab_1 = MagicMock(), MagicMock()
-        tab_0.count.return_value = 1
-        tab_1.count.return_value = 0
-        self.p.get_by_text.side_effect = lambda texto, **_kwargs: (
-            tab_1 if "1" in getattr(texto, "pattern", "") else tab_0)
-        filas = self.p.locator.return_value.locator.return_value
-        filas.count.return_value = 1
-        filas.get_by_text.return_value.count.return_value = 1
-        filas.inner_text.return_value = "Dominio: AA000AA"
-        with self.assertRaisesRegex(ValueError,"ADVERTENCIA_PORTAL_REQUIERE_REVISION"):
-            preparar(self.p, self.caso_produccion, self.listado_importes, self.archivos)
-        self.enlace.click.assert_called_once()
-        tab_1.click.assert_called_once_with(timeout=5000)
-        self.p.locator.return_value.click.assert_not_called()
+    def test_advertencia_preexistente_autorizada_se_acepta(self):
+        modal = self.p.locator.return_value
+        modal.count.return_value = 1
+        modal.inner_text.return_value = (
+            "Si es rechazado perderá el beneficio del pago voluntario")
+        boton = modal.get_by_role.return_value
+        boton.count.return_value = 1
+        boton.is_enabled.return_value = True
+        self.assertTrue(resolver_advertencia_pago_voluntario(
+            self.p, self.caso_produccion))
+        boton.click.assert_called_once_with(timeout=4000)
+
+    def test_motivo_generico_selecciona_y_verifica_opcion_exacta(self):
+        control = self.p.locator.return_value
+        control.count.return_value = 1
+        control.evaluate.return_value = [
+            {"text": "Seleccione", "value": "-1", "disabled": False},
+            {"text": "Genérico", "value": "7", "disabled": False}]
+        control.input_value.return_value = "7"
+        control.first = control
+        self.assertEqual(seleccionar_motivo(self.p, self.caso_produccion), "Genérico")
+        control.select_option.assert_called_once_with(value="7")
 
     def test_reconoce_advertencia_de_perdida_de_pago_voluntario(self):
         texto = ("Al continuar con el ingreso y envío del descargo, y en caso de ser "
@@ -159,25 +170,18 @@ class PruebaDescargo(unittest.TestCase):
         button.click.assert_called_once_with(timeout=4000)
         modal.wait_for.assert_called_once_with(state="hidden", timeout=5000)
 
-    def test_advertencia_requiere_confirmacion_exacta_antes_de_aceptar(self):
+    def test_advertencia_desconocida_no_se_acepta(self):
         modal = self.p.locator.return_value
         modal.count.return_value = 1
-        modal.inner_text.return_value = (
-            "Si es rechazado perderá el beneficio del pago voluntario")
+        modal.inner_text.return_value = "Aviso distinto"
         button = modal.get_by_role.return_value
         button.count.return_value = 1
         button.is_enabled.return_value = True
-        with self.assertRaisesRegex(ValueError, "ADVERTENCIA_PAGO_VOLUNTARIO_REQUIERE_CONFIRMACION"):
-            resolver_advertencia_pago_voluntario(self.p, self.caso)
-        button.click.assert_not_called()
-        with self.assertRaisesRegex(ValueError, "CONFIRMACION_ACEPTO_RIESGO_NO_COINCIDE"):
-            resolver_advertencia_pago_voluntario(
-                self.p, self.caso,
-                confirmar_riesgo=lambda acta: solicitar_confirmacion_operador(
-                    acta, "ACEPTO_RIESGO", lambda _: "SI"))
+        with self.assertRaisesRegex(ValueError, "ADVERTENCIA_PORTAL_DESCONOCIDA"):
+            resolver_advertencia_pago_voluntario(self.p, self.caso_produccion)
         button.click.assert_not_called()
 
-    def test_advertencia_estandar_se_cierra_solo_tras_confirmar_acta(self):
+    def test_advertencia_estandar_autorizada_se_cierra(self):
         modal = self.p.locator.return_value
         modal.count.return_value = 1
         modal.inner_text.return_value = (
@@ -185,12 +189,30 @@ class PruebaDescargo(unittest.TestCase):
         button = modal.get_by_role.return_value
         button.count.return_value = 1
         button.is_enabled.return_value = True
-        aprobaciones = []
         resultado = resolver_advertencia_pago_voluntario(
-            self.p, self.caso, confirmar_riesgo=lambda acta: aprobaciones.append(acta))
+            self.p, self.caso_produccion)
         self.assertTrue(resultado)
-        self.assertEqual(aprobaciones, ["01-001"])
         button.click.assert_called_once_with(timeout=4000)
+
+    def test_preparar_resuelve_modal_existente_antes_de_abrir_borrador(self):
+        orden = []
+        with patch("infraccionesba.descargo.resolver_advertencia_pago_voluntario",
+                   side_effect=lambda *_args, **_kwargs: orden.append("advertencia")), \
+             patch("infraccionesba.descargo.seleccionar_o_reutilizar",
+                   side_effect=lambda *_args: orden.append("seleccion")), \
+             patch("infraccionesba.descargo.seleccionar_motivo"), \
+             patch("infraccionesba.descargo.comprobar_apartado",
+                   return_value="REVISAR_SELECCION"):
+            panel = self.p.locator.return_value
+            boton = panel.locator.return_value.filter.return_value
+            boton.count.return_value = 1
+            boton.is_enabled.return_value = True
+            controles = self.p.locator.return_value
+            controles.first.wait_for.return_value = None
+            preparar(self.p, self.caso_produccion, self.listado_importes,
+                     self.archivos)
+        self.assertEqual(orden[:2], ["advertencia", "seleccion"])
+        self.assertEqual(orden[2], "advertencia")
 
     def test_preparar_bloquea_deuda_distinta_antes_de_seleccionar(self):
         caso=replace(self.caso_produccion,deuda_objetivo="124.00")
@@ -225,13 +247,75 @@ class PruebaDescargo(unittest.TestCase):
             control.is_enabled.return_value=True
             control.get_attribute.side_effect=lambda key: {
                 "type":"file","multiple":"multiple","accept":".jpg,.jpeg,.pdf"}[key]
+            control.evaluate.return_value=[p.ruta.name for p in reversed(paths)]
+            self.p.locator.return_value.count.return_value=1
+            self.p.locator.return_value.first=control
+            self.p.locator.return_value.inner_text.return_value=" ".join(
+                p.ruta.name for p in paths)
+            adjuntar_archivos(self.p,self.caso_produccion,tuple(paths))
+            control.set_input_files.assert_called_once_with(
+                [p.ruta.resolve() for p in paths])
+
+    def test_adjuntar_conserva_las_dos_caras_de_dni_y_cedula(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=[]
+            for index, rol in enumerate(("descargo", "dni", "dni", "cedula", "cedula"),1):
+                path=Path(temp)/f"doc-{index}.jpg"
+                path.write_bytes(path.name.encode())
+                paths.append(Archivo(path,digest(path),rol))
+            control=MagicMock()
+            control.page.url=self.p.url
+            control.count.return_value=1
+            control.is_enabled.return_value=True
+            control.get_attribute.side_effect=lambda key: {
+                "type":"file","multiple":"multiple","accept":".jpg,.jpeg"}[key]
             control.evaluate.return_value=[p.ruta.name for p in paths]
             self.p.locator.return_value.count.return_value=1
             self.p.locator.return_value.first=control
             self.p.locator.return_value.inner_text.return_value=" ".join(
                 p.ruta.name for p in paths)
             adjuntar_archivos(self.p,self.caso_produccion,tuple(paths))
-            control.set_input_files.assert_called_once()
+            control.set_input_files.assert_called_once_with(
+                [p.ruta.resolve() for p in paths])
+
+    def test_adjuntar_espera_a_que_el_portal_refleje_los_archivos(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=[]
+            for name, rol in zip(("doc-0001.jpg","doc-0002.jpg","doc-0003.jpg"),
+                                 ("descargo","dni","cedula")):
+                path=Path(temp)/name
+                path.write_bytes(name.encode())
+                paths.append(Archivo(path,digest(path),rol))
+            control=MagicMock()
+            control.page.url=self.p.url
+            control.count.return_value=1
+            control.is_enabled.return_value=True
+            control.get_attribute.side_effect=lambda key: {
+                "type":"file","multiple":"multiple","accept":".jpg,.jpeg"}[key]
+            self.p.locator.return_value.count.return_value=1
+            self.p.locator.return_value.first=control
+            verificacion=MagicMock(side_effect=(False,False,True))
+            with patch("infraccionesba.descargo.sleep") as pausa:
+                cargar_en_control(control,tuple(paths[:1]),verificacion)
+            self.assertEqual(verificacion.call_count,3)
+            self.assertEqual(pausa.call_count,2)
+
+    def test_rechazo_413_detiene_la_carga(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "descargo.jpg"
+            path.write_bytes(b"imagen")
+            archivo = Archivo(path, digest(path), "descargo")
+            control = MagicMock()
+            control.page = self.p
+            control.count.return_value = 1
+            control.is_enabled.return_value = True
+            control.get_attribute.side_effect = lambda key: {
+                "type": "file", "multiple": "multiple", "accept": ".jpg"}[key]
+            self.p.locator.return_value.inner_text.return_value = (
+                "Request Entity Too Large")
+            with self.assertRaisesRegex(ValueError, "PORTAL_RECHAZO_CARGA_413"):
+                cargar_en_control(control, (archivo,), lambda _: True)
+            control.set_input_files.assert_called_once_with([path.resolve()])
 
     def test_adjuntar_bloquea_roles_incorrectos_antes_de_cargar(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -267,11 +351,8 @@ class PruebaDescargo(unittest.TestCase):
                                         lambda _: "ENVIAR 01-001")
         solicitar_confirmacion_operador("01-001", "CONFIRMAR",
                                         lambda _: "CONFIRMAR 01-001")
-        solicitar_confirmacion_operador("01-001", "ACEPTO_RIESGO",
-                                        lambda _: "ACEPTO_RIESGO 01-001")
         for accion, respuesta in (("ENVIAR", "ENVIAR 01-002"),
-                                  ("CONFIRMAR", "si"),
-                                  ("ACEPTO_RIESGO", "ACEPTO_RIESGO 01-002")):
+                                  ("CONFIRMAR", "si")):
             with self.assertRaisesRegex(ValueError, f"CONFIRMACION_{accion}_NO_COINCIDE"):
                 solicitar_confirmacion_operador("01-001", accion, lambda _: respuesta)
         with self.assertRaisesRegex(ValueError, "CONFIRMACION_CONFIRMAR_REQUIERE_OPERADOR"):
@@ -304,5 +385,10 @@ class PruebaDescargo(unittest.TestCase):
                          "REVISAR_RESULTADO_NO_VERIFICADO")
         self.fila.count.return_value=1
         self.fila.inner_text.return_value=(
-            "Acta 01-001. Dominio: AA000AA. Descargo presentado correctamente")
+            "Acta 01-001. Dominio: AA000AA. Descargo pendiente de resolución")
         self.assertEqual(comprobar_resultado(self.p,self.caso),"PRESENTADO")
+
+    def test_rechazo_413_no_se_confunde_con_resultado_presentado(self):
+        self.p.locator.return_value.inner_text.return_value = "HTTP 413 Request Entity Too Large"
+        with self.assertRaisesRegex(ValueError, "PORTAL_RECHAZO_CARGA_413"):
+            comprobar_resultado(self.p, self.caso, timeout_ms=0)

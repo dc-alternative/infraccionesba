@@ -41,7 +41,7 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 5. Preparar los archivos en orden, sin modificar los originales. Si se convierte un PDF a imágenes, revisar visualmente todas las páginas, legibilidad, orientación, firma y correspondencia con el caso. Guardar huellas de originales y derivados.
 6. Consultar el portal y reconciliar titular, patente, acta exacta y elegibilidad. Guardar evidencia de la consulta. Una coincidencia automática no reemplaza la revisión humana.
 7. Abrir la acción de descargo solo para cada acta aprobada. Capturar selección, dominio y pantalla del formulario. Las actas fuera de la lista objetivo no se seleccionan ni reciben adjuntos.
-8. Adjuntar y verificar por separado descargo, DNI y cédula. Comprobar que el portal muestra los tres archivos esperados antes del primer botón de confirmación.
+8. Adjuntar descargo, DNI y cédula en una selección múltiple. Un documento puede producir más de una imagen por sus páginas. Comprobar que el portal muestra todos los nombres esperados antes del primer botón de confirmación.
 9. Antes del primer clic, comparar en pantalla dominio, acta(s), total seleccionado y deuda objetivo contra la fila aprobada. Capturar la revisión. Cualquier diferencia bloquea la operación.
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
@@ -72,11 +72,17 @@ contenido. Si se cierra el navegador después del primer comando, no hay envío 
 reserva de acta en SQLite.
 
 Si el portal muestra la advertencia estándar de que un descargo rechazado
-implica perder el beneficio del pago voluntario, el programa comprueba ese
-texto y solicita `ACEPTO_RIESGO <acta>` antes de aceptar la advertencia. Una
-respuesta ausente o distinta deja el descargo sin archivos cargados. Si la
+implica perder el beneficio del pago voluntario, el programa acepta ese aviso
+solo si el caso está autorizado y coincide con el texto conocido. Un aviso
+distinto detiene el flujo. Si la
 acta ya está en Descargos por una pausa anterior, se valida y reutiliza para
 evitar duplicar la selección.
+
+La carga se realiza en una selección múltiple, como en el video de referencia.
+El programa verifica que aparezcan todos los archivos y detiene el flujo si el
+portal muestra el límite de 500 KB o `Request Entity Too Large`/HTTP 413. El
+estado `Descargo pendiente de resolución` del acta se reconoce como constancia
+de presentación, sin confundirlo con la resolución jurídica.
 
 ## Manifiesto mínimo de evidencia
 

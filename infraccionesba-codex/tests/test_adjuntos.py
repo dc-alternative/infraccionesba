@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from PIL import Image
-from infraccionesba.adjuntos import preparar_archivos
+from infraccionesba.adjuntos import comprimir_jpeg, preparar_archivos
 from infraccionesba.descargo import cargar_en_control
 from infraccionesba.domain import Caso
 
@@ -64,3 +64,17 @@ class AdjuntosTest(unittest.TestCase):
         for cambios in (dict(autorizado=False), dict(adjuntos=("../otro.pdf",)), dict(adjuntos=())):
             with self.assertRaises(ValueError):
                 preparar_archivos(self.base, replace(self.caso, **cambios), salida=self.salida)
+
+    def test_comprime_jpeg_bajo_limite_del_portal_sin_tocar_original(self):
+        origen = self.docs / "grande.jpg"
+        Image.effect_noise((3000, 2000), 80).convert("RGB").save(
+            origen, quality=95)
+        bytes_originales = origen.read_bytes()
+        destino = self.docs / "copia.jpg"
+        destino.write_bytes(bytes_originales)
+        comprimir_jpeg(destino)
+        self.assertLessEqual(destino.stat().st_size, 480_000)
+        self.assertEqual(origen.read_bytes(), bytes_originales)
+        with Image.open(destino) as imagen:
+            imagen.verify()
+            self.assertLessEqual(max(imagen.size), 2200)

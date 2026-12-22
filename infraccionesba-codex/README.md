@@ -106,21 +106,23 @@ La carga automática y sus barreras están cubiertas por pruebas simuladas.
 Antes de cargar, la app vuelve a verificar la integridad y los roles de los tres
 archivos, muestra nombres, tamaños y hashes, y pide revisar visualmente su
 contenido, legibilidad, titular, dominio, acta, importe y autorización. Para
-continuar exige `CARGAR <acta>`. `--enviar` carga los tres adjuntos y se detiene
-antes del primer botón de confirmación. Si el portal muestra la advertencia
-estándar sobre pérdida del beneficio de pago voluntario, la app la verifica y
-exige `ACEPTO_RIESGO <acta>` antes de cerrar esa ventana. `--confirmar-final`
-habilita el flujo completo, que pide además `ENVIAR <acta>` y luego
-`CONFIRMAR <acta>` en la consola. Las frases son una aprobación explícita del
-operador, no una validación
-automática del contenido jurídico de los documentos. El portal real aún debe
-validar formatos, límites, señales de carga y el acuse de presentación. Si aparece la constitución del
+continuar exige `CARGAR <acta>`. `--enviar` carga el conjunto de imágenes y se
+detiene antes del primer botón de confirmación. La advertencia estándar sobre
+pérdida del beneficio de pago voluntario se acepta automáticamente solo cuando
+el caso está autorizado y el texto coincide con el aviso conocido.
+`--confirmar-final` habilita el flujo completo, que pide `ENVIAR <acta>` y luego
+`CONFIRMAR <acta>` en la consola. Las frases autorizan las acciones del operador,
+no validan automáticamente la suficiencia jurídica de los documentos. El portal
+real aún requiere una E2E para verificar límites de paquete, señales de carga y
+el estado final. Los errores 413 y el límite visible de 500 KB detienen el flujo
+y dejan el caso para revisión. Si aparece la constitución del
 Domicilio Vial Electrónico, el programa pausa y solicita revisión humana. No
 completa ni confirma ese trámite. Si el operador lo resuelve manualmente en el navegador y este
 llega a Mi Web, la aplicación retoma la consulta. Si no, se detiene sin seleccionar
 actas.
 
-Después de detectar un resultado `PRESENTADO`, se genera el PDF de resultado
+Después de detectar un resultado `PRESENTADO`, incluido el estado visible
+`Descargo pendiente de resolución`, se genera el PDF de resultado
 mostrado en el video, con la captura completa del portal, acta, dominio, estado
 y fecha UTC. El panel lo ofrece con acceso autenticado y valida tamaño y SHA-256
 antes de descargarlo. Si el portal confirma el envío y falla la generación del

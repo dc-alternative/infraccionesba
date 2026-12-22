@@ -143,3 +143,37 @@ Antes de continuar se necesita el descargo final firmado con los campos
 exigidos. También hay que comprobar el borrador del portal, porque la selección
 podría seguir pendiente. No se debe repetir la selección a ciegas ni interpretar
 la preparación como una presentación.
+
+## Resultado real de AF536FS · 2026-12-22
+
+Tras la autorización explícita del usuario se ejecutó el flujo completo con el
+motivo `Genérico` y los tres documentos del caso. El DNI y la cédula tienen dos
+páginas cada uno, por lo que la aplicación preparó cinco imágenes y las redujo
+por debajo de 480 KB cada una. El portal mostró las tarjetas de los archivos,
+pero respondió `Request Entity Too Large`. En una ejecución se alcanzaron las
+dos confirmaciones del portal y la aplicación no detectó un acuse positivo.
+
+El caso quedó en `REVISAR`. Una consulta posterior del estado falló con un error
+interno de RENAPER, así que el estado de presentación no quedó confirmado. No se
+debe reintentar hasta consultar el estado actual en el portal. La captura
+privada `07_resultado_portal.png` conserva el formulario y el error observado.
+
+En ese momento se implementó compresión y carga secuencial de imágenes. Esa
+decisión quedó reemplazada tras revisar el video, que muestra selección
+múltiple. La carga del caso no se ha validado en vivo.
+
+## Correcciones tras revisar el video de referencia
+
+El video muestra selección múltiple de adjuntos, motivo `Genérico`, las dos
+confirmaciones del portal, vuelta al listado con estado `Descargo pendiente de
+resolución` y guardado de evidencia PDF. El flujo de carga vuelve a usar una
+selección múltiple, verifica el conjunto completo y detiene el caso ante el
+rechazo de 500 KB o HTTP 413. La advertencia estándar solo se acepta en un caso
+autorizado y cuando coincide con el texto conocido. El verificador reconoce el
+estado pendiente de resolución como presentación registrada, manteniendo la
+resolución legal como una etapa separada. El PDF se crea únicamente después de
+verificar ese estado.
+
+Estas correcciones tienen cobertura unitaria. No se repitió el caso AF536FS y
+no se afirma una validación E2E real. Su estado de portal sigue requiriendo una
+consulta de solo lectura antes de cualquier reintento.
