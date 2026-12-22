@@ -67,6 +67,13 @@ class PruebaDescargo(unittest.TestCase):
             preparar(self.p,caso,self.listado_importes,self.archivos)
         self.enlace.click.assert_not_called()
 
+    def test_preparar_bloquea_si_acta_del_portal_tiene_otro_dominio(self):
+        portal = [SimpleNamespace(acta="01-001", dominio="BB000BB",
+                                  importe=Decimal("123.45"))]
+        with self.assertRaisesRegex(ValueError, "SELECCION_EXCEL_NO_COINCIDE"):
+            preparar(self.p, self.caso_produccion, portal, self.archivos)
+        self.enlace.click.assert_not_called()
+
     def test_preparar_bloquea_sin_los_tres_adjuntos(self):
         caso=replace(self.caso_produccion,adjuntos=("descargo",))
         with self.assertRaisesRegex(ValueError,"DATOS_PRODUCCION_INCOMPLETOS"):
