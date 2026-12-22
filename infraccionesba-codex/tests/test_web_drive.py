@@ -14,6 +14,10 @@ from infraccionesba import web, drive
 from infraccionesba.sincronizacion import sincronizar
 from infraccionesba.cola import importar, listar
 from infraccionesba.excel import CAMPOS_PRODUCCION
+from infraccionesba.domain import Caso
+from infraccionesba.consulta import Multa, validar_seleccion
+from infraccionesba.store import Store
+from decimal import Decimal
 from openpyxl import Workbook
 
 
@@ -61,6 +65,62 @@ class WebTest(unittest.TestCase):
             self.assertIn("Adjuntos",page)
             self.assertIn("A1",page)
             self.assertIn("No envía descargos ni confirma acciones en el portal",page)
+
+    def test_portal_reconciliation_is_saved_and_shown_on_case(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db=Path(temp)/"portal.sqlite"
+            caso=Caso("C-SAMPLE","AA000AA","00000000","00000000000","M",
+                      ("ACTA-TEST-001",),"MOTIVO",("D","I","C"),True,
+                      "1","123.45","1")
+            multa=Multa("ACTA-TEST-001","AA000AA","01/01/2026","01/02/2026",
+                        Decimal("123.45"),"Vencida","CON DEUDA")
+            store=Store(db)
+            try:
+                mensaje=validar_seleccion(caso,[multa])
+                store.guardar_validacion_portal(caso,[multa],mensaje)
+            finally:
+                store.cerrar()
+            with patch.object(web,"DB",db):
+                conciliacion=web.validaciones_portal()
+            self.assertEqual(conciliacion[0]["estado"],"COINCIDE")
+            jobs=[{"caso":"C-SAMPLE","acta":"ACTA-TEST-001","patente":"AA000AA",
+                   "estado":"PENDIENTE","codigo":"VALIDADO","fuente":"LOCAL",
+                   "actualizado":"2026-12-21 11:00","causas_esperadas_portal":"1",
+                   "deuda_objetivo":"123.45","cantidad_causas_objetivo":"1",
+                   "adjuntos_count":3}]
+            tracked=web.agrupar_casos(jobs,[],[],conciliacion)[0]
+            self.assertEqual(tracked["estado"],"PREVALIDADO")
+            self.assertEqual(tracked["fases"][2]["estado"],"VALIDADO")
+            self.assertEqual(tracked["validacion_portal"]["causas_observadas"],1)
+            with patch.object(web,"casos_seguimiento",return_value=[tracked]), \
+                 patch.object(web,"api_archivos_drive",return_value={"items":[]}):
+                page=web.inicio()
+            self.assertIn("Coincide con el encargo",page)
+            self.assertIn("Deuda objetivo / actas elegidas",page)
+            self.assertIn("Actas vistas en el portal para el dominio",page)
+            self.assertIn("ACTA-TEST-001",page)
+
+    def test_portal_amount_or_count_mismatch_is_persisted_as_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db=Path(temp)/"portal.sqlite"
+            caso=Caso("C-SAMPLE","AA000AA","00000000","00000000000","M",
+                      ("ACTA-TEST-001",),"MOTIVO",("D","I","C"),True,
+                      "2","123.45","1")
+            multa=Multa("ACTA-TEST-001","AA000AA","01/01/2026","01/02/2026",
+                        Decimal("100.00"),"Vencida","CON DEUDA")
+            mensaje=validar_seleccion(caso,[multa])
+            self.assertIn("Revisar",mensaje)
+            store=Store(db)
+            try:
+                store.guardar_validacion_portal(caso,[multa],mensaje)
+            finally:
+                store.cerrar()
+            with patch.object(web,"DB",db):
+                conciliacion=web.validaciones_portal()
+            self.assertEqual(conciliacion[0]["estado"],"REVISAR")
+            self.assertEqual(conciliacion[0]["causas_esperadas"],"2")
+            self.assertEqual(conciliacion[0]["causas_observadas"],1)
+            self.assertEqual(conciliacion[0]["deuda_observada"],"100.00")
 
     def test_auth_required(self):
         with patch.dict(os.environ, {"WEB_USER": "agent", "WEB_PASSWORD": "long-secret"}):

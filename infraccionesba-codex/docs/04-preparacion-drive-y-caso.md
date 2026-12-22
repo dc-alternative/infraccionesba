@@ -58,7 +58,7 @@ El manifiesto debe registrar solo lo necesario para auditar el procesamiento: ID
 - Confirmar con el responsable del caso que la autorización cubre estas pruebas, los documentos y el entorno.
 - Obtener el Excel de entrada con estructura acordada y una sola fila de prueba, sin alterar los originales.
 - Confirmar cuáles archivos son descargo, DNI y cédula, que estén completos/legibles y que su uso y conversión estén aprobados. No se encontró PDF de descargo en la carpeta revisada.
-- Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta ya revisan estos dos datos cuando se completan.
+- Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta revisan estos dos datos cuando se completan. Después de una consulta real, el resultado se guarda sin credenciales en SQLite y el panel muestra esperado, observado y el motivo de revisión.
 - Implementar descarga de adjuntos por ID de Drive, validaciones de archivos, captura/almacenamiento de evidencia y exportación de resultados.
 - Verificar límites de tamaño y formato aceptado por el portal. La observación anterior encontró requisito de imagen JPEG legible con nombre, firma y DNI, pero no confirmó el flujo de adjuntar ni sus límites.
 - Completar ensayo con datos ficticios y mock. Después, usar un caso real solo en un piloto supervisado, con revisión antes de cualquier envío.

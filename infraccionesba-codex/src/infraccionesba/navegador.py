@@ -1,6 +1,8 @@
 """Consulta y preparación opcional de un descargo sin presentación."""
 from urllib.parse import urlsplit
 import re
+import os
+from pathlib import Path
 from .excel import leer_casos
 
 INICIO = "https://infraccionesba.gba.gob.ar/"
@@ -85,6 +87,14 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
                     from .consulta import consultar, informe
                     multas = consultar(pagina)
                     ruta = informe(multas, caso)
+                    from .store import Store
+                    store = Store(Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite")))
+                    try:
+                        from .consulta import validar_seleccion
+                        store.guardar_validacion_portal(
+                            caso, multas, validar_seleccion(caso, multas))
+                    finally:
+                        store.cerrar()
                     print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
                     if preparar_acta:
                         from .descargo import preparar

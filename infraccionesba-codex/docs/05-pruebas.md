@@ -29,6 +29,11 @@ La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
 
+La conciliación de una consulta del portal queda guardada por caso. El panel
+muestra dominio, cantidad de causas y deuda esperados y observados, con
+resultado `COINCIDE` o `REVISAR`. Esto solo acredita la prevalidación de la
+consulta, no la carga de archivos ni la presentación de un descargo.
+
 ## Flujos todavía no verificados de extremo a extremo
 
 - Descarga de adjuntos referenciados desde Drive y resolución de IDs a los tres
@@ -36,6 +41,7 @@ No es prueba de una presentación real.
   descarga sus adjuntos.
 - Automatización real de selección, carga de los tres documentos y las dos
   confirmaciones. El adaptador se detiene antes del envío.
+- Captura y almacenamiento de evidencia visual y comprobante de presentación.
 - Navegador Playwright/Edge, sesión RENAPER y cambios de DOM del portal. Playwright
   y credenciales Drive no están instalados/configurados en este entorno.
 - Construcción y arranque de la imagen Docker. Docker no está instalado aquí.

@@ -1,5 +1,6 @@
 """Panel local de seguimiento sobre los estados persistidos."""
 import html
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -59,6 +60,25 @@ def transiciones():
         return []
 
 
+def validaciones_portal():
+    if not DB.exists():
+        return []
+    try:
+        with closing(sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='validaciones_portal'"
+            ).fetchone()
+            if not existe:
+                return []
+            con.row_factory = sqlite3.Row
+            return [dict(r) for r in con.execute(
+                "SELECT caso,estado,mensaje,dominio_esperado,causas_esperadas,"
+                "causas_observadas,deuda_esperada,deuda_observada,actas_esperadas,"
+                "actas_observadas,actualizado FROM validaciones_portal ORDER BY actualizado DESC")]
+    except sqlite3.Error:
+        return []
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -103,7 +123,7 @@ def api_cola():
     return {"items": listar(DB)}
 
 
-def agrupar_casos(trabajos, operaciones, historial=()):
+def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
     agrupados = {}
     por_clave = {}
     for fila in trabajos:
@@ -145,6 +165,7 @@ def agrupar_casos(trabajos, operaciones, historial=()):
         if item is not None:
             item["historial"].append({"estado": transicion["estado"],
                                       "fecha": transicion["fecha"]})
+    validacion_por_caso = {x["caso"]: x for x in conciliaciones}
     resultado = []
     for caso in agrupados.values():
         estados = [item["estado"] for item in caso["actas"]]
@@ -188,13 +209,20 @@ def agrupar_casos(trabajos, operaciones, historial=()):
             {"nombre": "Portal", "estado": fase_portal},
             {"nombre": "Evidencia", "estado": "NO_REGISTRADA"},
         ]
+        caso["validacion_portal"] = validacion_por_caso.get(caso["id_caso"])
+        if caso["validacion_portal"]:
+            validacion = caso["validacion_portal"]
+            caso["estado"] = "PREVALIDADO" if validacion["estado"] == "COINCIDE" else "REVISAR"
+            caso["actualizado"] = max(caso["actualizado"], validacion["actualizado"])
+            caso["fases"][2]["estado"] = (
+                "VALIDADO" if validacion["estado"] == "COINCIDE" else "REVISAR")
         resultado.append(caso)
     return sorted(resultado, key=lambda c: (c["actualizado"], c["id_caso"]), reverse=True)
 
 
 def casos_seguimiento():
     from .cola import listar
-    return agrupar_casos(listar(DB), registros(), transiciones())
+    return agrupar_casos(listar(DB), registros(), transiciones(), validaciones_portal())
 
 
 def formato_importe(valor):
@@ -250,13 +278,14 @@ def inicio():
         "VALIDADO": "Validado", "NO_INICIADO": "No iniciado",
         "PENDIENTE_INTEGRACION": "Pendiente", "NO_REGISTRADA": "Sin comprobante",
         "SIN_REGISTRO": "Sin registro", "REVISAR_ESTADOS_PARCIALES": "Parcial",
+        "PREVALIDADO": "Prevalidado",
     }
     tone = {
         "PRESENTADO": "ok", "VALIDADO": "ok", "REVISAR": "attention",
         "REVISAR_ESTADOS_PARCIALES": "attention", "BLOQUEADO": "blocked",
         "PROCESANDO": "running", "ENVIANDO": "running", "PENDIENTE": "waiting",
         "PENDIENTE_INTEGRACION": "waiting", "NO_INICIADO": "waiting",
-        "NO_REGISTRADA": "waiting", "SIN_REGISTRO": "quiet",
+        "NO_REGISTRADA": "waiting", "SIN_REGISTRO": "quiet", "PREVALIDADO": "ok",
     }
 
     def chip(state):
@@ -294,6 +323,25 @@ def inicio():
 </article>""")
         search = html.escape((caso["id_caso"] + " " + caso["dominio"] + " " +
                               " ".join(a["acta"] for a in caso["actas"])).lower(), quote=True)
+        conciliacion = caso.get("validacion_portal")
+        conciliacion_html = ""
+        if conciliacion:
+            portal_tone = "match" if conciliacion["estado"] == "COINCIDE" else "mismatch"
+            try:
+                actas_esperadas = ", ".join(json.loads(conciliacion["actas_esperadas"])) or "—"
+                actas_observadas = ", ".join(json.loads(conciliacion["actas_observadas"])) or "—"
+            except (TypeError, ValueError):
+                actas_esperadas = actas_observadas = "—"
+            conciliacion_html = f"""<section class="portal-check {portal_tone}" aria-label="Conciliación con el portal">
+<div class="portal-check-head"><div><span class="eyebrow">CONSULTA DEL PORTAL</span>
+<strong>{'Coincide con el encargo' if portal_tone == 'match' else 'Detenido para revisión'}</strong></div>
+<time>{html.escape(str(conciliacion['actualizado']))}</time></div>
+<div class="portal-check-grid"><div><span>Dominio esperado</span><strong>{html.escape(str(conciliacion['dominio_esperado']))}</strong></div>
+<div><span>Causas · esperadas / vistas</span><strong>{html.escape(str(conciliacion['causas_esperadas'] or '—'))} / {html.escape(str(conciliacion['causas_observadas']))}</strong></div>
+<div><span>Deuda objetivo / actas elegidas</span><strong>{html.escape(formato_importe(conciliacion['deuda_esperada']))} / {html.escape(formato_importe(conciliacion['deuda_observada']))}</strong></div>
+<div><span>Resultado</span><strong>{html.escape(str(conciliacion['mensaje']))}</strong></div></div>
+<div class="portal-actas"><div><span>Actas elegidas</span><strong>{html.escape(actas_esperadas)}</strong></div>
+<div><span>Actas vistas en el portal para el dominio</span><strong>{html.escape(actas_observadas)}</strong></div></div></section>"""
         return f"""<article class="case-card" data-search="{search}">
 <header class="case-heading"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
 <h2>{html.escape(caso['dominio'] or 'Dominio sin informar')}</h2><p class="domain">{len(caso['actas'])} actas seleccionadas para descargo</p></div>
@@ -301,7 +349,7 @@ def inicio():
 <div class="case-facts"><div><span>Actas objetivo</span><strong>{caso['cantidad_actas']} / {html.escape(str(caso.get('cantidad_causas_objetivo') or '—'))}</strong></div>
 <div><span>Causas esperadas en portal</span><strong>{html.escape(str(caso.get('causas_esperadas_portal') or '—'))}</strong></div>
 <div><span>Deuda objetivo</span><strong>{html.escape(formato_importe(caso.get('deuda_objetivo')))}</strong></div>
-<div><span>Origen</span><strong>{'Drive' if caso['fuentes_drive'] else 'Local'}</strong></div></div>
+<div><span>Origen</span><strong>{'Drive' if caso['fuentes_drive'] else 'Local'}</strong></div></div>{conciliacion_html}
 <section class="journey"><div class="section-heading"><div><span class="eyebrow">RECORRIDO DEL TRÁMITE</span>
 <h3>De la planilla al comprobante</h3></div><span class="subtle">Estado por etapa</span></div><ol class="phase-track">{phases}</ol></section>
 <section class="actas-section"><div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO INDIVIDUAL</span>
@@ -409,6 +457,7 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 .drive-item button{{border-color:#cfdbd0;border-radius:7px;padding:8px 11px;font-size:10px}}.footer-note{{font-size:10px}}
 @media(max-width:850px){{.shell{{grid-template-columns:68px minmax(0,1fr)}}.sidebar{{align-items:center;padding:20px 8px}}.side-brand{{padding:0 0 28px}}.side-brand>div:last-child,.nav-caption,.side-nav a span,.sidebar-foot{{display:none}}.side-nav a{{justify-content:center;width:44px;height:44px;padding:0;font-size:0}}.side-nav a::before{{width:9px;height:9px}}.workspace{{padding:22px 24px 40px}}}}
 @media(max-width:600px){{.shell{{display:block}}.sidebar{{position:static;width:100%;height:auto;flex-direction:row;justify-content:space-between;padding:10px 15px}}.side-brand{{padding:0}}.side-brand .brand-icon{{width:34px;height:34px}}.side-nav{{display:flex}}.side-nav a{{width:36px;height:36px}}.side-nav a:not(.active){{display:none}}.workspace{{padding:17px 15px 34px}}.topbar{{margin-bottom:25px}}.sync-btn{{padding:9px 10px;font-size:10px}}.metrics{{margin-bottom:24px}}.metric{{min-height:72px;padding:11px 9px}}.metric strong{{font-size:22px}}.metric small{{font-size:8px}}.metric span{{font-size:9px}}.listing-head,.section-heading{{align-items:stretch;flex-direction:column}}.search input{{width:100%}}.case-heading{{padding:16px}}.case-heading h2{{font-size:21px}}.case-facts{{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 15px}}.case-facts>div:nth-child(3){{padding-left:0;border-left:0}}.journey,.actas-section{{padding:15px}}.phase-track{{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}}.phase{{padding-right:3px}}.phase-label strong{{font-size:9px}}.phase-label small{{display:none}}.phase:not(:last-child)::after{{left:25px;width:calc(100% - 25px)}}.acta-card{{grid-template-columns:1fr;gap:11px}}.acta-title,.acta-badges,.acta-card h5,.timeline{{grid-column:1;grid-row:auto}}.acta-title{{flex-direction:row;align-items:center}}.acta-badges{{margin-top:0}}.timeline{{grid-template-columns:1fr}}.event{{min-height:auto}}.drive-item{{align-items:flex-start;flex-direction:column}}}}
+.portal-check{{margin:12px 22px 0;padding:13px 15px;border:1px solid #e5d29f;border-radius:10px;background:#fff8e9;color:#554719}}.portal-check.match{{border-color:#c8e0cf;background:#f1f8f2;color:#244b35}}.portal-check-head{{display:flex;justify-content:space-between;gap:12px;align-items:center}}.portal-check-head .eyebrow{{margin-bottom:3px}}.portal-check-head strong{{font-size:12px}}.portal-check-head time{{color:var(--sub);font-size:9px}}.portal-check-grid{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #dfd9c5}}.portal-check.match .portal-check-grid{{border-color:#d7e8da}}.portal-check-grid span,.portal-check-grid strong,.portal-actas span,.portal-actas strong{{display:block}}.portal-check-grid span,.portal-actas span{{color:var(--sub);font-size:9px}}.portal-check-grid strong,.portal-actas strong{{margin-top:3px;color:var(--text);font-size:10px;overflow-wrap:anywhere}}.portal-actas{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;padding-top:9px;border-top:1px solid #dfd9c5}}@media(max-width:600px){{.portal-check{{margin:10px 15px 0}}.portal-check-grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}.portal-check-head{{align-items:flex-start;flex-direction:column}}}}
 </style><div class="shell"><aside class="sidebar"><div class="side-brand"><div class="brand-icon" aria-hidden="true">IB</div><div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Panel de operación</small></div></div>
 <span class="nav-caption">GESTIÓN</span><nav class="side-nav" aria-label="Navegación"><a class="active" href="#cases-title"><span>Seguimiento</span></a><a href="#drive-title"><span>Excel en Drive</span></a></nav>
 <div class="sidebar-foot"><strong>Panel de seguimiento</strong><span>Los estados reflejan lo registrado para cada acta.</span></div></aside><main class="workspace"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
