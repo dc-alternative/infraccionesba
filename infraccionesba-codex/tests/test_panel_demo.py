@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+import sqlite3
 
 from infraccionesba.cola import listar
 from infraccionesba.panel_demo import avanzar, crear
@@ -44,6 +45,21 @@ class PanelDemoTest(unittest.TestCase):
             self.assertEqual([a["estado"] for a in final["actas"]],
                              ["PRESENTADO","REVISAR"])
             self.assertEqual([len(a["historial"]) for a in final["actas"]],[3,3])
+
+    def test_demo_refuses_database_with_foreign_queue_rows(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base=Path(temp)
+            crear(base)
+            con=sqlite3.connect(base/"operacion.sqlite")
+            try:
+                con.execute("INSERT INTO trabajos(acta,caso,patente,estado,codigo,huella,fuente) "
+                            "VALUES(?,?,?,?,?,?,?)",
+                            ("REAL-ACTA","REAL-CASE","AA000AA","PENDIENTE","VALIDADO","x","LOCAL"))
+                con.commit()
+            finally:
+                con.close()
+            with self.assertRaisesRegex(ValueError,"cola no coincide"):
+                avanzar(base,"procesando")
 
 
 if __name__ == "__main__":

@@ -26,8 +26,10 @@ def crear(base: Path):
     base.mkdir(parents=True, exist_ok=True)
     db = base / "operacion.sqlite"
     libro_path = base / "casos-demo.xlsx"
-    if db.exists() or libro_path.exists():
+    marca = base / "DEMO_ONLY.txt"
+    if db.exists() or libro_path.exists() or marca.exists():
         raise FileExistsError("La carpeta ya contiene datos demo. Usá otra carpeta.")
+    marca.write_text("DATOS FICTICIOS. NO USAR COMO OPERACION REAL.\n", encoding="utf8")
     libro = Workbook()
     hoja = libro.active
     hoja.title = "Casos"
@@ -49,9 +51,25 @@ def crear(base: Path):
 
 
 def avanzar(base: Path, paso: str):
-    db = base.resolve() / "operacion.sqlite"
+    base = base.resolve()
+    db = base / "operacion.sqlite"
     if not db.is_file():
         raise FileNotFoundError("No existe la base de datos del demo.")
+    marca = base / "DEMO_ONLY.txt"
+    if not marca.is_file() or marca.read_text(encoding="utf8") != (
+            "DATOS FICTICIOS. NO USAR COMO OPERACION REAL.\n"):
+        raise ValueError("Se requiere la marca de base sintética. No se modificó SQLite.")
+    con = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)
+    try:
+        jobs = con.execute("SELECT acta,caso FROM trabajos ORDER BY acta").fetchall()
+        if jobs != [(acta, ID_CASO) for acta in sorted(ACTAS)]:
+            raise ValueError("La cola no coincide exactamente con el caso demo.")
+        ajenos = con.execute(
+            "SELECT count(*) FROM actas WHERE caso<>?", (ID_CASO,)).fetchone()[0]
+        if ajenos:
+            raise ValueError("La base contiene casos ajenos al demo. No se modificó SQLite.")
+    finally:
+        con.close()
     store = Store(db)
     try:
         rows = store.db.execute(
