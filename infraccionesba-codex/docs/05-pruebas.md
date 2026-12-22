@@ -41,14 +41,18 @@ consulta, no la carga de archivos ni la presentación de un descargo.
 - Descarga de adjuntos referenciados desde Drive y resolución de IDs a los tres
   tipos de documento. El sincronizador actual descarga el Excel, pero aún no
   descarga sus adjuntos.
-- Flujo de Edge de extremo a extremo contra el portal real. Selección, carga
-  múltiple, confirmación retenida, protección contra reenvío y captura local
-  tienen pruebas unitarias simuladas, pero todavía no se ha enviado un descargo
-  desde la aplicación.
+- Flujo de selección/carga/envío de extremo a extremo contra el portal real.
+  La consulta de solo lectura y la disponibilidad de la acción se validaron
+  con un caso y coincidieron con el encargo, sin seleccionar el acta.
+  Selección, carga múltiple, dos confirmaciones, protección contra reenvío y
+  captura local tienen pruebas simuladas, pero todavía no se presentó un
+  descargo desde la aplicación.
 - Verificación de acuse y descarga del comprobante PDF. El flujo queda en
   `REVISAR` si no encuentra una confirmación inequívoca.
-- Sesión RENAPER, pantalla de Domicilio Vial Electrónico, formatos/límites de
-  carga, señales de carga y cambios de DOM en el portal. Playwright está
+- Sesión y consulta de listado RENAPER se validaron con un caso real en modo
+  solo lectura. Pantalla de Domicilio Vial Electrónico, formatos/límites de
+  carga, señales de carga y cambios de DOM del descargo siguen pendientes.
+  Playwright está
   instalado solo en `var/pydeps` para este entorno de prueba y no está incluido
   en la imagen Docker.
 - Construcción y arranque de la imagen Docker. Docker no está instalado aquí.

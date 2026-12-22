@@ -48,6 +48,8 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             stack.enter_context(patch.dict(os.environ, {
                 "INFRACCIONES_DB": str(root / "state.sqlite"),
                 "INFRACCIONES_EVIDENCE_DIR": str(root / "evidence"),
+                "INFRACCIONES_BROWSER_CHANNEL": "chrome",
+                "INFRACCIONES_HEADLESS": "0",
             }))
             stack.enter_context(patch.dict(sys.modules, {
                 "playwright": playwright, "playwright.sync_api": sync_api,
@@ -73,7 +75,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         store = Store(root / "state.sqlite")
         estado = store.estado("01-001")
         store.cerrar()
-        return adjuntar, primera, aceptar, cancelar, estado, browser
+        return adjuntar, primera, aceptar, cancelar, estado, browser, motor
 
     def test_requisito_domicilio_pausa_y_solo_reanuda_si_listado_avanza(self):
         with patch("builtins.input", return_value=""):
@@ -99,7 +101,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_solo_enviar_carga_documentos_sin_confirmar_ni_reservar(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, browser = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, browser, motor = self.ejecutar(
                 Path(temp), [], enviar=True, confirmar_final=False)
             adjuntar.assert_called_once()
             primera.assert_not_called()
@@ -107,10 +109,11 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             cancelar.assert_not_called()
             self.assertIsNone(estado)
             browser.close.assert_called_once()
+            motor.chromium.launch.assert_called_once_with(channel="chrome", headless=False)
 
     def test_envio_completo_exige_dos_frases_y_verifica_resultado(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
                 Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-001"],
                 enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
@@ -121,7 +124,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_rechazo_de_primera_frase_no_reserva_ni_pulsa(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
                 Path(temp), ["ENVIAR 01-002"], enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
             primera.assert_not_called()
@@ -131,7 +134,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_rechazo_de_segunda_frase_cancela_y_marca_revision(self):
         with tempfile.TemporaryDirectory() as temp:
-            _, primera, aceptar, cancelar, estado, _ = self.ejecutar(
+            _, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
                 Path(temp), ["ENVIAR 01-001", "CONFIRMAR 01-002"],
                 enviar=True, confirmar_final=True)
             primera.assert_called_once()

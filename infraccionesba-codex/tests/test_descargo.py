@@ -9,7 +9,7 @@ import tempfile
 from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_archivos,
                                      cancelar_segunda_confirmacion,
                                      agregar, comprobar_resultado, iniciar_confirmacion,
-                                     objetivo, preparar)
+                                     objetivo, preparar, verificar_elegibilidad)
 from infraccionesba.adjuntos import Archivo, digest
 from infraccionesba.domain import Acta, Caso
 from infraccionesba.navegador import solicitar_confirmacion_operador
@@ -43,6 +43,11 @@ class PruebaDescargo(unittest.TestCase):
                 objetivo(replace(self.caso, **cambio), self.listado)
         with self.assertRaises(ValueError):
             objetivo(self.caso, self.listado * 2)
+
+    def test_verificar_elegibilidad_no_modifica_la_seleccion(self):
+        self.assertEqual(verificar_elegibilidad(self.p, self.caso, self.listado),
+                         "DESCARGO_HABILITADO")
+        self.enlace.click.assert_not_called()
 
     def test_inhabilitada(self):
         self.enlace.count.return_value = 0

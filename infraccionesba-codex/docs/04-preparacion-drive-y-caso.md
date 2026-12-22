@@ -46,9 +46,9 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
 
-El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` carga y verifica los tres archivos, pero se detiene antes del primer botón de confirmación. Para continuar se agregan `--enviar --confirmar-final`. El operador debe escribir `ENVIAR <acta>` antes de la primera barrera y `CONFIRMAR <acta>` después de que el portal muestre la segunda. Si la segunda frase no coincide, el programa cancela esa barrera y deja el caso en `REVISAR`. El flujo reserva el acta antes del primer clic y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+El recorrido de Chrome (predeterminado) implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` carga y verifica los tres archivos, pero se detiene antes del primer botón de confirmación. Para continuar se agregan `--enviar --confirmar-final`. El operador debe escribir `ENVIAR <acta>` antes de la primera barrera y `CONFIRMAR <acta>` después de que el portal muestre la segunda. Si la segunda frase no coincide, el programa cancela esa barrera y deja el caso en `REVISAR`. El flujo reserva el acta antes del primer clic y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
 
-En la prueba de acceso observada, el portal quedó en la pantalla de constitución del Domicilio Vial Electrónico. El programa detecta ese requisito, guarda una captura privada y pausa para revisión humana. No completa ni confirma el registro. Si el operador autorizado lo resuelve en Edge, la aplicación vuelve a consultar y continúa solo al detectar Mi Web. Si la pantalla sigue igual, se detiene sin seleccionar actas.
+En un acceso previo, el portal quedó en la pantalla de constitución del Domicilio Vial Electrónico. El programa detecta ese requisito, guarda una captura privada y pausa para revisión humana. No completa ni confirma el registro. Si el operador autorizado lo resuelve en el navegador, la aplicación vuelve a consultar y continúa solo al detectar Mi Web. Si la pantalla sigue igual, se detiene sin seleccionar actas. Después se verificó mediante consulta real de solo lectura un caso, con coincidencia entre encargo y listado. También se comprobó que la acción de Descargo estaba habilitada para el acta exacta, sin pulsarla ni seleccionar el acta.
 
 Para una ejecución local supervisada, el comando se amplía por etapas:
 
@@ -61,7 +61,7 @@ python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO 
 
 El primer comando carga y verifica los tres archivos y se detiene antes de
 confirmar. El segundo hace ambas confirmaciones con dos frases exactas en la
-consola. Usarlo solo después de revisar en Edge el acta, el dominio y los
+consola. Usarlo solo después de revisar en el navegador el acta, el dominio y los
 adjuntos contra el encargo aprobado. Si se cierra el navegador después del
 primer comando, no hay envío ni reserva de acta en SQLite.
 

@@ -25,7 +25,7 @@ def pestana(pagina, cantidad):
     return pagina.get_by_text(re.compile(rf"^\s*Descargos\s*\(\s*{cantidad}\s*\)\s*$", re.I))
 
 
-def agregar(pagina, caso, multas):
+def _accion_descargo_habilitada(pagina, caso, multas):
     acta = objetivo(caso, multas)
     verificar(pagina)
     pestana(pagina, 0).wait_for(timeout=3000)
@@ -37,7 +37,17 @@ def agregar(pagina, caso, multas):
     enlace = fila.locator('a[title="Agregar a descargos"]:visible:not(.disabled):not([aria-disabled="true"]):not([disabled])')
     if enlace.count() != 1 or not enlace.is_enabled():
         raise ValueError("ACCION_NO_HABILITADA")
-    enlace.click(timeout=4000)
+    return enlace
+
+
+def verificar_elegibilidad(pagina, caso, multas):
+    """Comprueba acta/dominio y acción activa sin alterar la selección del portal."""
+    _accion_descargo_habilitada(pagina, caso, multas)
+    return "DESCARGO_HABILITADO"
+
+
+def agregar(pagina, caso, multas):
+    _accion_descargo_habilitada(pagina, caso, multas).click(timeout=4000)
 
 
 def comprobar_apartado(pagina, caso, multas):

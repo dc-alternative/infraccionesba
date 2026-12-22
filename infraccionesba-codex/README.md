@@ -12,15 +12,17 @@ y presentación todavía no se validaron de extremo a extremo en el portal real.
 
 ## Portal real en Windows
 
-Abrí `AbrirPortal.cmd` o ejecutá `python ejecutar.py portal`. Requiere Microsoft
-Edge, openpyxl y Playwright. Para instalar las dependencias en otro equipo
+Abrí `AbrirPortal.cmd` o ejecutá `python ejecutar.py portal`. Requiere Google
+Chrome (predeterminado) o Microsoft Edge, openpyxl y Playwright. Para instalar
+las dependencias en otro equipo
 desde esta carpeta usá `python -m pip install -e ".[integrations]"`.
 
-Se abre una sesión temporal de Edge. El programa sigue el enlace Mi Web de
+Se abre una sesión temporal de Chrome por defecto. Para usar Edge, definí
+`INFRACCIONES_BROWSER_CHANNEL=msedge`. El programa sigue el enlace Mi Web de
 https://infraccionesba.gba.gob.ar/ y selecciona RENAPER en sso.gba.gob.ar.
 Verificá que el formulario esté en https://sso-renaper.gba.gob.ar/ antes de
 ingresar datos de una cuenta autorizada. Si aparece un aviso o desafío,
-revisalo manualmente. Cerrá Edge al terminar.
+revisalo manualmente. Cerrá el navegador al terminar.
 
 ### Inicio de sesión desde Excel
 
@@ -42,13 +44,13 @@ confía en la autorización de la fila y no usa el JSON del simulador.
 
 Con inicio automático, Playwright espera el regreso a Mi Web y lee el listado.
 Si el total de la pestaña coincide con las actas únicas visibles, abre un informe
-local en otra pestaña de Edge. Los HTML de `var/consultas/` contienen dominios,
+local en otra pestaña del navegador. Los HTML de `var/consultas/` contienen dominios,
 actas e importes. Mantenelos privados. Se excluyen de Git.
 
 La consulta admite una página con al menos un acta, causa CON DEUDA y cupón
 vencido o en fecha. Si hay más páginas, campos inesperados, importes ambiguos
 o fechas inválidas, la aplicación detiene la consulta sin publicar datos parciales.
-Ante un desafío, revisá Edge. El programa no reintenta el inicio de sesión.
+Ante un desafío, revisá el navegador. El programa no reintenta el inicio de sesión.
 
 El informe compara los IDs de actas y el dominio indicados en el Excel.
 Sin selección muestra todo el listado para revisión. La coincidencia no prueba
@@ -107,7 +109,7 @@ que pide escribir `ENVIAR <acta>` y luego `CONFIRMAR <acta>` en la consola.
 El portal real aún debe validar formatos, límites,
 señales de carga y el acuse de presentación. Si aparece la constitución del
 Domicilio Vial Electrónico, el programa pausa y solicita revisión humana. No
-completa ni confirma ese trámite. Si el operador lo resuelve manualmente y Edge
+completa ni confirma ese trámite. Si el operador lo resuelve manualmente en el navegador y este
 llega a Mi Web, la aplicación retoma la consulta. Si no, se detiene sin seleccionar
 actas.
 

@@ -82,19 +82,19 @@ def solicitar_confirmacion_operador(acta, accion, entrada=None):
 
 
 def consultar_con_revision_operador(pagina, consultar, entrada=None):
-    """Pausa ante el requisito legal y reanuda solo si Edge ya avanzó."""
+    """Pausa ante el requisito y reanuda solo si el navegador ya avanzó."""
     try:
         return consultar(pagina)
     except ValueError as exc:
         if str(exc) != "PORTAL_REQUIERE_DOMICILIO_VIAL":
             raise
     print("El portal pide constituir el Domicilio Vial Electrónico. "
-          "La aplicación no lo registra. Revisá la autorización y Edge. "
+          "La aplicación no lo registra. Revisá la autorización y el navegador. "
           "Continuá solo después de resolverlo manualmente; Ctrl+C cancela.",
           flush=True)
     entrada = entrada or input
     try:
-        entrada("Cuando Edge ya muestre Mi Web, presioná Enter para verificar: ")
+        entrada("Cuando el navegador ya muestre Mi Web, presioná Enter para verificar: ")
     except EOFError as exc:
         raise ValueError("DOMICILIO_VIAL_REQUIERE_OPERADOR") from exc
     try:
@@ -111,11 +111,16 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
         raise SystemExit("Falta Playwright. Consultá la guía de instalación.")
+    canal = os.environ.get("INFRACCIONES_BROWSER_CHANNEL", "chrome").strip().lower()
+    if canal not in ("chrome", "msedge"):
+        raise SystemExit("INFRACCIONES_BROWSER_CHANNEL debe ser chrome o msedge.")
+    headless = os.environ.get("INFRACCIONES_HEADLESS", "0").strip().lower() in (
+        "1", "true", "yes", "si")
     with sync_playwright() as motor:
         try:
-            navegador = motor.chromium.launch(channel="msedge", headless=False)
+            navegador = motor.chromium.launch(channel=canal, headless=headless)
         except Error:
-            raise SystemExit("No se pudo abrir Microsoft Edge.")
+            raise SystemExit(f"No se pudo abrir {canal}.")
         try:
             contexto = navegador.new_context(accept_downloads=True)
             pagina = contexto.new_page()
@@ -160,7 +165,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                       caso.actas[0], archivos, pagina)
                             if not confirmar_final:
                                 print("ADJUNTOS_VERIFICADOS: no se pulsó el primer botón de "
-                                      "confirmación. Revisá los tres archivos en Edge.", flush=True)
+                                      "confirmación. Revisá los tres archivos en el navegador.", flush=True)
                             else:
                                 from .descargo import (iniciar_confirmacion,
                                                        aceptar_segunda_confirmacion,
@@ -206,10 +211,10 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                     else:
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:
-                    print("Revisá RENAPER en Edge. Cerrá la ventana al terminar.", flush=True)
+                    print(f"Revisá RENAPER en {canal}. Cerrá la ventana al terminar.", flush=True)
             except (Error, ValueError) as exc:
                 codigo = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
-                print(f"Flujo detenido en {fase} ({codigo}). Revisá Edge antes de repetir.",
+                print(f"Flujo detenido en {fase} ({codigo}). Revisá {canal} antes de repetir.",
                       flush=True)
                 if caso and caso.actas:
                     try:
