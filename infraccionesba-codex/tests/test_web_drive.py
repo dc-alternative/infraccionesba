@@ -56,11 +56,11 @@ class WebTest(unittest.TestCase):
             with patch.object(web,"registros",return_value=[]), \
                  patch.object(web,"api_archivos_drive",return_value={"items":[]}):
                 page=web.inicio()
-            self.assertIn("Seguimiento por caso",page)
+            self.assertIn("Seguimiento de casos",page)
             self.assertIn("DEMO LOCAL",page)
             self.assertIn("Adjuntos",page)
             self.assertIn("A1",page)
-            self.assertIn("no significa que se haya ejecutado",page)
+            self.assertIn("No envía descargos ni confirma acciones en el portal",page)
 
     def test_auth_required(self):
         with patch.dict(os.environ, {"WEB_USER": "agent", "WEB_PASSWORD": "long-secret"}):

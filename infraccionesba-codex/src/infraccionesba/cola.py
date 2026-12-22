@@ -20,8 +20,22 @@ def importar(db, xlsx, drive_id="LOCAL"):
             con.execute("""CREATE TABLE IF NOT EXISTS trabajos (
                 acta TEXT PRIMARY KEY, caso TEXT NOT NULL, patente TEXT NOT NULL,
                 estado TEXT NOT NULL, codigo TEXT NOT NULL, huella TEXT NOT NULL,
-                fuente TEXT NOT NULL, actualizado TEXT DEFAULT CURRENT_TIMESTAMP
+                fuente TEXT NOT NULL, actualizado TEXT DEFAULT CURRENT_TIMESTAMP,
+                causas_esperadas_portal TEXT NOT NULL DEFAULT '',
+                deuda_objetivo TEXT NOT NULL DEFAULT '',
+                cantidad_causas_objetivo TEXT NOT NULL DEFAULT '',
+                adjuntos_count INTEGER NOT NULL DEFAULT 0
             )""")
+            columnas = {r[1] for r in con.execute("PRAGMA table_info(trabajos)")}
+            migraciones = {
+                "causas_esperadas_portal": "TEXT NOT NULL DEFAULT ''",
+                "deuda_objetivo": "TEXT NOT NULL DEFAULT ''",
+                "cantidad_causas_objetivo": "TEXT NOT NULL DEFAULT ''",
+                "adjuntos_count": "INTEGER NOT NULL DEFAULT 0",
+            }
+            for columna, definicion in migraciones.items():
+                if columna not in columnas:
+                    con.execute(f"ALTER TABLE trabajos ADD COLUMN {columna} {definicion}")
             actuales = set()
             for caso in casos:
                 errores = caso.errores()
@@ -41,9 +55,13 @@ def importar(db, xlsx, drive_id="LOCAL"):
                     ).fetchone()
                     if anterior is None:
                         con.execute("""INSERT INTO trabajos
-                            (acta,caso,patente,estado,codigo,huella,fuente)
-                            VALUES(?,?,?,?,?,?,?)""",
-                            (acta, caso.id_caso, caso.patente, estado, codigo, huella, drive_id))
+                            (acta,caso,patente,estado,codigo,huella,fuente,
+                             causas_esperadas_portal,deuda_objetivo,cantidad_causas_objetivo,
+                             adjuntos_count)
+                            VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                            (acta, caso.id_caso, caso.patente, estado, codigo, huella, drive_id,
+                             caso.causas_esperadas_portal, caso.deuda_objetivo,
+                             caso.cantidad_causas_objetivo, len(caso.adjuntos)))
                         nuevos += estado == "PENDIENTE"
                         bloqueados += estado == "BLOQUEADO"
                     elif anterior == (caso.id_caso, huella, drive_id):
@@ -51,8 +69,12 @@ def importar(db, xlsx, drive_id="LOCAL"):
                     else:
                         con.execute("""UPDATE trabajos SET estado='BLOQUEADO',
                             codigo='FILA_CAMBIO_REQUIERE_REAPROBACION',huella=?,fuente=?,
+                            causas_esperadas_portal=?,deuda_objetivo=?,
+                            cantidad_causas_objetivo=?,adjuntos_count=?,
                             actualizado=CURRENT_TIMESTAMP WHERE acta=?""",
-                            (huella, drive_id, acta))
+                            (huella, drive_id, caso.causas_esperadas_portal,
+                             caso.deuda_objetivo, caso.cantidad_causas_objetivo,
+                             len(caso.adjuntos), acta))
                         cambios += 1
             anteriores = con.execute(
                 "SELECT acta,caso FROM trabajos WHERE fuente=?", (drive_id,)).fetchall()
@@ -77,5 +99,7 @@ def listar(db):
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='trabajos'"
         ).fetchone()
         return [] if not existe else [dict(r) for r in con.execute(
-            "SELECT caso,acta,patente,estado,codigo,fuente,actualizado FROM trabajos "
+            "SELECT caso,acta,patente,estado,codigo,fuente,actualizado, "
+            "causas_esperadas_portal,deuda_objetivo,cantidad_causas_objetivo,adjuntos_count "
+            "FROM trabajos "
             "ORDER BY actualizado DESC,caso,acta")]
