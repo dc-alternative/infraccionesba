@@ -54,16 +54,45 @@ class Store:
                     str(total), json.dumps(list(caso.actas)),
                     json.dumps([m.acta for m in del_dominio])))
 
-    def reservar(self, caso: Caso) -> bool:
-        try:
-            with self.db:
+    def reservar(self, caso: Caso, *, permitir_reintento_revisar: bool = False) -> bool:
+        """Reserva actas nuevas y, solo si se pide, recupera un caso REVISAR exacto.
+
+        El llamador que habilite recuperación debe haber conciliado de nuevo el
+        acta con el portal. Estados ENVIANDO y PRESENTADO siempre se bloquean.
+        """
+        with self.db:
+            existentes = [self.db.execute(
+                "SELECT caso, estado FROM actas WHERE acta=?", (acta,)
+            ).fetchone() for acta in caso.actas]
+            if all(registro is None for registro in existentes):
                 self.db.executemany(
                     "INSERT INTO actas(acta, caso, estado) VALUES (?,?,?)",
                     [(a, caso.id_caso, Estado.PROCESANDO) for a in caso.actas]
                 )
-        except sqlite3.IntegrityError:
-            return False
-        return True
+                return True
+            if (not permitir_reintento_revisar or not all(
+                    registro is not None and registro[0] == caso.id_caso
+                    and registro[1] == Estado.REVISAR for registro in existentes)):
+                return False
+            for acta in caso.actas:
+                cursor = self.db.execute(
+                    "UPDATE actas SET estado=?, actualizado=CURRENT_TIMESTAMP "
+                    "WHERE acta=? AND caso=? AND estado=?",
+                    (Estado.PROCESANDO, acta, caso.id_caso, Estado.REVISAR)
+                )
+                if cursor.rowcount != 1:
+                    raise RuntimeError("RESERVA_REINTENTO_INCONSISTENTE")
+            return True
+
+    def puede_reservar(self, caso: Caso, *, permitir_reintento_revisar: bool = False) -> bool:
+        existentes = [self.db.execute(
+            "SELECT caso, estado FROM actas WHERE acta=?", (acta,)
+        ).fetchone() for acta in caso.actas]
+        if all(registro is None for registro in existentes):
+            return True
+        return bool(permitir_reintento_revisar and all(
+            registro is not None and registro[0] == caso.id_caso
+            and registro[1] == Estado.REVISAR for registro in existentes))
 
     def marcar(self, caso: Caso, resultados: dict[str, Estado]) -> None:
         with self.db:

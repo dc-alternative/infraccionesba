@@ -37,6 +37,24 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.ejecutar(portal, replace(self.caso, autorizado=False)).estado, Estado.BLOQUEADO)
         self.assertEqual(portal.envios, 0)
 
+    def test_reintento_de_revisar_requiere_opt_in_explicito(self):
+        self.assertTrue(self.store.reservar(self.caso))
+        self.store.marcar(self.caso, {"A1": Estado.REVISAR, "A2": Estado.REVISAR})
+        self.assertFalse(self.store.reservar(self.caso))
+        self.assertTrue(self.store.reservar(
+            self.caso, permitir_reintento_revisar=True))
+        self.assertEqual(self.store.estado("A1"), Estado.PROCESANDO)
+        self.assertEqual(self.store.estado("A2"), Estado.PROCESANDO)
+
+    def test_reintento_de_otro_caso_o_presentado_se_bloquea(self):
+        self.assertTrue(self.store.reservar(self.caso))
+        self.store.marcar(self.caso, {"A1": Estado.REVISAR, "A2": Estado.PRESENTADO})
+        otro_caso = replace(self.caso, id_caso="C2")
+        self.assertFalse(self.store.reservar(
+            otro_caso, permitir_reintento_revisar=True))
+        self.assertFalse(self.store.reservar(
+            self.caso, permitir_reintento_revisar=True))
+
     def test_desactivado_por_defecto(self):
         portal = PortalSimulado(self.actas)
         self.assertEqual(procesar(self.caso, portal, self.store).estado, Estado.BLOQUEADO)

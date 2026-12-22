@@ -177,6 +177,15 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                 print(f"{archivo.rol}: {archivo.ruta.name} | "
                                       f"{archivo.ruta.stat().st_size} bytes | "
                                       f"SHA-256 {digest(archivo.ruta)}", flush=True)
+                            if confirmar_final:
+                                from .store import Store
+                                comprobacion_store = Store(Path(os.environ.get(
+                                    "INFRACCIONES_DB", "var/operacion.sqlite")))
+                                disponible = comprobacion_store.puede_reservar(
+                                    caso, permitir_reintento_revisar=True)
+                                comprobacion_store.cerrar()
+                                if not disponible:
+                                    raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
                             solicitar_confirmacion_operador(caso.actas[0], "CARGAR")
                             registrar(evidencia, "04_revision_pre_carga",
                                       "PAQUETE_VERIFICADO_Y_APROBADO", caso.actas[0],
@@ -192,12 +201,13 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                                        aceptar_segunda_confirmacion,
                                                        cancelar_segunda_confirmacion,
                                                        comprobar_resultado)
+                                solicitar_confirmacion_operador(caso.actas[0], "ENVIAR")
                                 from .domain import Estado
                                 from .store import Store
-                                solicitar_confirmacion_operador(caso.actas[0], "ENVIAR")
                                 store = Store(Path(os.environ.get(
                                     "INFRACCIONES_DB", "var/operacion.sqlite")))
-                                reservado = store.reservar(caso)
+                                reservado = store.reservar(
+                                    caso, permitir_reintento_revisar=True)
                                 if not reservado:
                                     store.cerrar()
                                     raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")

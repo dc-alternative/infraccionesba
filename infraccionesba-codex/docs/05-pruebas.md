@@ -196,3 +196,20 @@ confirmar si su límite efectivo queda satisfecho.
 El siguiente intento requiere otra consulta de solo lectura inmediatamente
 antes del envío. El resultado del 413 anterior permanece registrado como
 fallido y no debe confundirse con una presentación.
+
+## Guardia de reintento · 2026-12-22
+
+En el reintento, el portal volvió a mostrar la misma acta disponible y la
+aplicación abrió el formulario `Genérico` con las cinco imágenes verificadas.
+Antes de la primera confirmación del portal, el registro local bloqueó la
+operación porque la acta seguía en `REVISAR`. No se envió el descargo en ese
+intento. La captura de diagnóstico muestra el formulario con los adjuntos y
+sin una confirmación final.
+
+Se ajustó la protección para aceptar un reintento únicamente cuando el mismo
+caso y todas sus actas siguen en `REVISAR`, con habilitación explícita del
+llamador. El flujo productivo primero concilia la lista actual y comprueba que
+la reserva es recuperable antes de cargar archivos. Los estados `ENVIANDO` y
+`PRESENTADO`, y las actas pertenecientes a otro caso, siguen bloqueados. Las
+94 pruebas automatizadas pasan. La nueva ruta aún requiere su comprobación
+E2E en el portal.
