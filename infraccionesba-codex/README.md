@@ -171,7 +171,9 @@ contenedor sin root. El panel exige autenticación. No expongas el puerto sin
 HTTPS, protección CSRF, roles y auditoría. La interfaz no inicia aún el
 procesamiento de lotes.
 
-El panel agrupa el seguimiento por caso y desglosa sus actas objetivo. Las fases
+La interfaz web se llama Torre de Control. Agrupa el seguimiento por caso,
+desglosa sus actas objetivo y presenta sus marcas de tiempo en horario argentino.
+Las fases
 de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
 registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
 exportarla a un TAR con checksum y cargarla en el servidor está en

@@ -97,6 +97,24 @@ class WebTest(unittest.TestCase):
         self.assertEqual(len(c1["actas"][0]["historial"]),2)
         self.assertEqual(c2["estado"],"PROCESANDO")
 
+    def test_coincidencia_de_portal_conserva_presentado_en_torre_de_control(self):
+        caso_id = "CASO2-AF536FS"
+        acta = "02-148-00216570-3"
+        trabajos = [{"caso":caso_id,"acta":acta,"patente":"AF536FS",
+                     "estado":"PENDIENTE","codigo":"VALIDADO","fuente":"LOCAL",
+                     "actualizado":"2026-12-22 19:00:00","deuda_objetivo":"175500.00",
+                     "causas_esperadas_portal":"1","cantidad_causas_objetivo":"1",
+                     "adjuntos_count":3}]
+        operaciones = [{"caso":caso_id,"acta":acta,"estado":"PRESENTADO",
+                        "actualizado":"2026-12-22 20:50:00"}]
+        conciliaciones = [{"caso":caso_id,"estado":"COINCIDE",
+                           "actualizado":"2026-12-22 20:44:28"}]
+        caso = web.agrupar_casos(trabajos, operaciones, (), conciliaciones)[0]
+        self.assertEqual(caso["estado"], "PRESENTADO")
+        self.assertEqual(caso["actas"][0]["estado_cola"], "COMPLETADO")
+        self.assertEqual(caso["fases"][1]["estado"], "CARGADOS")
+        self.assertEqual(caso["fases"][2]["estado"], "PRESENTADO")
+
     def test_case_tracking_api_lists_detail_and_404(self):
         caso={"id_caso":"C1","dominio":"AA000AA","estado":"PENDIENTE",
               "cantidad_actas":1,"actas":[{"acta":"A1","estado_cola":"PENDIENTE",
@@ -119,13 +137,14 @@ class WebTest(unittest.TestCase):
             with patch.object(web,"registros",return_value=[]), \
                  patch.object(web,"api_archivos_drive",return_value={"items":[]}):
                 page=web.inicio()
-            self.assertIn("Seguimiento de casos",page)
+            self.assertIn("Torre de Control",page)
+            self.assertIn("21/12/2026 08:00 ART",page)
             self.assertIn("DEMO LOCAL",page)
             self.assertIn("Adjuntos",page)
             self.assertIn("PDF disponible",page)
             self.assertIn("A1",page)
             self.assertIn("Descargar PDF de respaldo",page)
-            self.assertIn("No envía descargos ni confirma acciones en el portal",page)
+            self.assertIn("Torre de Control · InfraccionesBA",page)
 
     def test_portal_reconciliation_is_saved_and_shown_on_case(self):
         with tempfile.TemporaryDirectory() as temp:

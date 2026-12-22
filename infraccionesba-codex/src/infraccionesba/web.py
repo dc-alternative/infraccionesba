@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from fastapi import FastAPI, HTTPException
 from fastapi import Depends
@@ -16,7 +17,7 @@ from fastapi import Query
 import secrets
 from contextlib import closing
 
-app = FastAPI(title="Seguimiento de descargos")
+app = FastAPI(title="Torre de Control · InfraccionesBA")
 DB = Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite"))
 EVIDENCE_DIR = Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia"))
 security = HTTPBasic()
@@ -164,6 +165,8 @@ def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
             item["estado_portal"] = fila["estado"]
             item["estado"] = fila["estado"]
             item["actualizado"] = fila["actualizado"] or item["actualizado"]
+            if fila["estado"] == "PRESENTADO":
+                item["estado_cola"] = "COMPLETADO"
     for transicion in historial:
         item = por_clave.get((transicion["caso"], transicion["acta"]))
         if item is not None:
@@ -207,9 +210,16 @@ def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
             fase_portal = portales[0]
         else:
             fase_portal = "REVISAR_ESTADOS_PARCIALES"
+        if estados and all(estado == "PRESENTADO" for estado in estados):
+            fase_adjuntos = "CARGADOS"
+        elif "PRESENTADO" in estados:
+            fase_adjuntos = "PARCIAL"
+        else:
+            fase_adjuntos = "PENDIENTE_INTEGRACION"
+        caso["fase_adjuntos"] = fase_adjuntos
         caso["fases"] = [
             {"nombre": "Excel y validación", "estado": fase_excel},
-            {"nombre": "Adjuntos", "estado": "PENDIENTE_INTEGRACION"},
+            {"nombre": "Adjuntos", "estado": fase_adjuntos},
             {"nombre": "Portal", "estado": fase_portal},
             {"nombre": "Evidencia", "estado": "NO_REGISTRADA"},
         ]
@@ -220,12 +230,14 @@ def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
             if validacion["estado"] != "COINCIDE" or estado_operativo in (
                     "REVISAR", "BLOQUEADO"):
                 caso["estado"] = "REVISAR" if estado_operativo != "BLOQUEADO" else "BLOQUEADO"
-            else:
+            elif estado_operativo not in ("PRESENTADO", "ENVIANDO", "PROCESANDO"):
                 caso["estado"] = "PREVALIDADO"
             caso["actualizado"] = max(caso["actualizado"], validacion["actualizado"])
             caso["fases"][2]["estado"] = (
-                "REVISAR" if caso["estado"] in ("REVISAR", "BLOQUEADO") else
-                "VALIDADO" if validacion["estado"] == "COINCIDE" else "REVISAR")
+                "REVISAR" if validacion["estado"] != "COINCIDE" or
+                caso["estado"] in ("REVISAR", "BLOQUEADO") else
+                caso["estado"] if caso["estado"] in (
+                    "PRESENTADO", "ENVIANDO", "PROCESANDO") else "VALIDADO")
         resultado.append(caso)
     return sorted(resultado, key=lambda c: (c["actualizado"], c["id_caso"]), reverse=True)
 
@@ -316,6 +328,19 @@ def formato_importe(valor):
         return "No informado"
 
 
+def formato_hora_argentina(valor):
+    if not valor:
+        return "Fecha no registrada"
+    try:
+        instante = datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=timezone.utc)
+        argentina = timezone(timedelta(hours=-3), "ART")
+        return instante.astimezone(argentina).strftime("%d/%m/%Y %H:%M ART")
+    except (TypeError, ValueError, OverflowError):
+        return str(valor)
+
+
 @app.get("/api/casos", dependencies=[Depends(autenticar)])
 def api_casos():
     return {"items": casos_seguimiento()}
@@ -387,6 +412,8 @@ def inicio():
         "PRESENTADO": "Presentado", "REVISAR": "Revisar", "BLOQUEADO": "Bloqueado",
         "REGISTRADA": "PDF disponible", "EVIDENCIA_PENDIENTE": "PDF pendiente",
         "PENDIENTE": "En cola", "PROCESANDO": "Procesando", "ENVIANDO": "En portal",
+        "COMPLETADO": "Completado",
+        "CARGADOS": "Adjuntos verificados", "PARCIAL": "Parcial",
         "VALIDADO": "Validado", "NO_INICIADO": "No iniciado",
         "PENDIENTE_INTEGRACION": "Pendiente", "NO_REGISTRADA": "Sin comprobante",
         "SIN_REGISTRO": "Sin registro", "REVISAR_ESTADOS_PARCIALES": "Parcial",
@@ -394,9 +421,11 @@ def inicio():
     }
     tone = {
         "PRESENTADO": "ok", "VALIDADO": "ok", "REVISAR": "attention",
+        "COMPLETADO": "ok",
         "REVISAR_ESTADOS_PARCIALES": "attention", "BLOQUEADO": "blocked",
         "PROCESANDO": "running", "ENVIANDO": "running", "PENDIENTE": "waiting",
         "PENDIENTE_INTEGRACION": "waiting", "NO_INICIADO": "waiting",
+        "CARGADOS": "ok", "PARCIAL": "attention",
         "NO_REGISTRADA": "waiting", "EVIDENCIA_PENDIENTE": "attention",
         "REGISTRADA": "ok", "SIN_REGISTRO": "quiet", "PREVALIDADO": "ok",
     }
@@ -411,8 +440,12 @@ def inicio():
                                  if fase["nombre"] == "Evidencia"), "NO_REGISTRADA")
         fase_desc = {
             "Excel y validación": "Fila y actas de este encargo",
-            "Adjuntos": f'{caso.get("adjuntos_count", 0)} referencias esperadas · '
-                        "descarga aún pendiente",
+            "Adjuntos": ("Descargo, DNI y cédula verificados en portal"
+                         if caso.get("fase_adjuntos") == "CARGADOS" else
+                         "Presentación parcial, revisar actas"
+                         if caso.get("fase_adjuntos") == "PARCIAL" else
+                         f'{caso.get("adjuntos_count", 0)} referencias esperadas · '
+                         "descarga aún pendiente"),
             "Portal": "Último estado persistido por acta",
             "Evidencia": ("PDF de respaldo privado disponible"
                           if estado_evidencia == "REGISTRADA" else
@@ -429,7 +462,7 @@ def inicio():
             events = "".join(f"""<li class="event {tone.get(item['estado'], 'quiet')}">
 <span class="event-dot" aria-hidden="true"></span><div class="event-body">
 <strong>{html.escape(label.get(item['estado'], item['estado'].replace('_', ' ').title()))}</strong>
-<time>{html.escape(str(item['fecha'] or 'Fecha no registrada'))}</time></div></li>"""
+<time>{html.escape(formato_hora_argentina(item['fecha']))}</time></div></li>"""
                 for item in acta["historial"])
             if not events:
                 events = '<li class="event-empty">Sin transiciones registradas</li>'
@@ -477,7 +510,7 @@ def inicio():
             conciliacion_html = f"""<section class="portal-check {portal_tone}" aria-label="Conciliación con el portal">
 <div class="portal-check-head"><div><span class="eyebrow">CONSULTA DEL PORTAL</span>
 <strong>{'Coincide con el encargo' if portal_tone == 'match' else 'Detenido para revisión'}</strong></div>
-<time>{html.escape(str(conciliacion['actualizado']))}</time></div>
+<time>{html.escape(formato_hora_argentina(conciliacion['actualizado']))}</time></div>
 <div class="portal-check-grid"><div><span>Dominio esperado</span><strong>{html.escape(str(conciliacion['dominio_esperado']))}</strong></div>
 <div><span>Causas · esperadas / vistas</span><strong>{html.escape(str(conciliacion['causas_esperadas'] or '—'))} / {html.escape(str(conciliacion['causas_observadas']))}</strong></div>
 <div><span>Deuda objetivo / actas elegidas</span><strong>{html.escape(formato_importe(conciliacion['deuda_esperada']))} / {html.escape(formato_importe(conciliacion['deuda_observada']))}</strong></div>
@@ -487,7 +520,7 @@ def inicio():
         return f"""<article class="case-card" data-search="{search}">
 <header class="case-heading"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
 <h2>{html.escape(caso['dominio'] or 'Dominio sin informar')}</h2><p class="domain">{len(caso['actas'])} actas seleccionadas para descargo</p></div>
-<div class="case-status">{chip(caso['estado'])}<small>Último cambio · {html.escape(caso['actualizado'] or 'sin fecha')}</small></div></header>
+<div class="case-status">{chip(caso['estado'])}<small>Último cambio · {html.escape(formato_hora_argentina(caso['actualizado']))}</small></div></header>
 <div class="case-facts"><div><span>Actas objetivo</span><strong>{caso['cantidad_actas']} / {html.escape(str(caso.get('cantidad_causas_objetivo') or '—'))}</strong></div>
 <div><span>Causas esperadas en portal</span><strong>{html.escape(str(caso.get('causas_esperadas_portal') or '—'))}</strong></div>
 <div><span>Deuda objetivo</span><strong>{html.escape(formato_importe(caso.get('deuda_objetivo')))}</strong></div>
@@ -514,7 +547,7 @@ Validar Excel</button></li>""" for f in archivos)
               "<strong>DEMO LOCAL · DATOS FICTICIOS</strong><span>Estados simulados, sin valor oficial y sin conexión al portal.</span></div></aside>"
               if os.environ.get("INFRACCIONES_DEMO") == "1" else "")
     return f"""<!doctype html><html lang="es"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Seguimiento de casos · InfraccionesBA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Torre de Control · InfraccionesBA</title>
 <style>
 :root{{--ink:#18343c;--muted:#667b80;--line:#dce7e5;--paper:#f4f8f7;--surface:#fff;--teal:#176b66;--green:#27764f;--green-bg:#e8f4ec;--amber:#8d5f0b;--amber-bg:#fff2d5;--red:#a0443e;--red-bg:#f9eae8;--blue:#366b8d;--blue-bg:#e9f2f8;--gray-bg:#edf2f1;--shadow:0 9px 25px rgba(25,60,61,.055)}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}}
@@ -600,12 +633,12 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 @media(max-width:850px){{.shell{{grid-template-columns:68px minmax(0,1fr)}}.sidebar{{align-items:center;padding:20px 8px}}.side-brand{{padding:0 0 28px}}.side-brand>div:last-child,.nav-caption,.side-nav a span,.sidebar-foot{{display:none}}.side-nav a{{justify-content:center;width:44px;height:44px;padding:0;font-size:0}}.side-nav a::before{{width:9px;height:9px}}.workspace{{padding:22px 24px 40px}}}}
 @media(max-width:600px){{.shell{{display:block}}.sidebar{{position:static;width:100%;height:auto;flex-direction:row;justify-content:space-between;padding:10px 15px}}.side-brand{{padding:0}}.side-brand .brand-icon{{width:34px;height:34px}}.side-nav{{display:flex}}.side-nav a{{width:36px;height:36px}}.side-nav a:not(.active){{display:none}}.workspace{{padding:17px 15px 34px}}.topbar{{margin-bottom:25px}}.sync-btn{{padding:9px 10px;font-size:10px}}.metrics{{margin-bottom:24px}}.metric{{min-height:72px;padding:11px 9px}}.metric strong{{font-size:22px}}.metric small{{font-size:8px}}.metric span{{font-size:9px}}.listing-head,.section-heading{{align-items:stretch;flex-direction:column}}.search input{{width:100%}}.case-heading{{padding:16px}}.case-heading h2{{font-size:21px}}.case-facts{{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 15px}}.case-facts>div:nth-child(3){{padding-left:0;border-left:0}}.journey,.actas-section{{padding:15px}}.phase-track{{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}}.phase{{padding-right:3px}}.phase-label strong{{font-size:9px}}.phase-label small{{display:none}}.phase:not(:last-child)::after{{left:25px;width:calc(100% - 25px)}}.acta-card{{grid-template-columns:1fr;gap:11px}}.acta-title,.acta-badges,.acta-card h5,.timeline{{grid-column:1;grid-row:auto}}.acta-title{{flex-direction:row;align-items:center}}.acta-badges{{margin-top:0}}.timeline{{grid-template-columns:1fr}}.event{{min-height:auto}}.drive-item{{align-items:flex-start;flex-direction:column}}}}
 .portal-check{{margin:12px 22px 0;padding:13px 15px;border:1px solid #e5d29f;border-radius:10px;background:#fff8e9;color:#554719}}.portal-check.match{{border-color:#c8e0cf;background:#f1f8f2;color:#244b35}}.portal-check-head{{display:flex;justify-content:space-between;gap:12px;align-items:center}}.portal-check-head .eyebrow{{margin-bottom:3px}}.portal-check-head strong{{font-size:12px}}.portal-check-head time{{color:var(--sub);font-size:9px}}.portal-check-grid{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #dfd9c5}}.portal-check.match .portal-check-grid{{border-color:#d7e8da}}.portal-check-grid span,.portal-check-grid strong,.portal-actas span,.portal-actas strong{{display:block}}.portal-check-grid span,.portal-actas span{{color:var(--sub);font-size:9px}}.portal-check-grid strong,.portal-actas strong{{margin-top:3px;color:var(--text);font-size:10px;overflow-wrap:anywhere}}.portal-actas{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;padding-top:9px;border-top:1px solid #dfd9c5}}@media(max-width:600px){{.portal-check{{margin:10px 15px 0}}.portal-check-grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}.portal-check-head{{align-items:flex-start;flex-direction:column}}}}
-</style><div class="shell"><aside class="sidebar"><div class="side-brand"><div class="brand-icon" aria-hidden="true">IB</div><div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Panel de operación</small></div></div>
+</style><div class="shell"><aside class="sidebar"><div class="side-brand"><div class="brand-icon" aria-hidden="true">IB</div><div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Torre de Control</small></div></div>
 <span class="nav-caption">GESTIÓN</span><nav class="side-nav" aria-label="Navegación"><a class="active" href="#cases-title"><span>Seguimiento</span></a><a href="#drive-title"><span>Excel en Drive</span></a></nav>
-<div class="sidebar-foot"><strong>Panel de seguimiento</strong><span>Los estados reflejan lo registrado para cada acta.</span></div></aside><main class="workspace"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
-<div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Centro de seguimiento</small></div></div>
+<div class="sidebar-foot"><strong>Torre de Control</strong><span>Los estados reflejan lo registrado para cada acta.</span></div></aside><main class="workspace"><header class="topbar"><div class="brand"><div class="brand-icon" aria-hidden="true">IB</div>
+<div><span class="brand-name">InfraccionesBA</span><small class="brand-sub">Operaciones de descargos</small></div></div>
 <form class="sync-form" method="post" action="/api/drive/sync"><button class="sync-btn" type="submit">Sincronizar Drive</button></form></header>
-{banner}<section class="intro"><span class="eyebrow">OPERACIONES · DESCARGOS</span><h1>Seguimiento de casos</h1><p>Controlá qué actas están seleccionadas, qué cambió y qué queda por completar.</p></section>
+{banner}<section class="intro"><span class="eyebrow">OPERACIONES · DESCARGOS</span><h1>Torre de Control</h1><p>Seguimiento de actas, presentaciones y respaldos.</p></section>
 <section class="metrics" aria-label="Resumen">{metric_html}</section><section id="cases" aria-labelledby="cases-title">
 <div class="listing-head"><div><h2 id="cases-title">Casos en seguimiento</h2><p>El recorrido de cada acta se muestra dentro de su encargo.</p></div>
 <div class="search"><label for="search-case">Buscar caso, dominio o acta</label><input id="search-case" type="search" placeholder="Ej. DEMO-001 o ZZ000ZZ"></div></div>
@@ -613,7 +646,7 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 <div class="case-list">{cards or '<div class="empty">Todavía no hay casos importados para mostrar.</div>'}</div></section>
 <section class="drive-section" id="drive-title"><h2>Excel en Drive</h2><p>La sincronización importa planillas. Los adjuntos referenciados aún no se descargan automáticamente.</p>
 <ul class="drive-list">{excel_items or '<li class="empty">No hay Excel sincronizados.</li>'}</ul></section>
-<p class="footer-note">Panel de seguimiento. No envía descargos ni confirma acciones en el portal.</p></main></div>
+<p class="footer-note">Torre de Control · InfraccionesBA. Consulta estados y evidencias registradas.</p></main></div>
 <script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}
 document.getElementById('search-case').addEventListener('input',e=>{{const query=e.target.value.toLowerCase();let visible=0;document.querySelectorAll('.case-card').forEach(card=>{{card.hidden=!card.dataset.search.includes(query);if(!card.hidden)visible++}});document.getElementById('countline').textContent=visible+' casos visibles'}})</script>
 </html>"""
