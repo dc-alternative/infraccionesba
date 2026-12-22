@@ -119,3 +119,27 @@ Los bloqueos previos a la reserva solo aparecen en el informe de la ejecución.
 - **Envío incierto**. Conservá la base y revisá el caso. Borrar la base elimina
   la protección contra duplicados. La consulta al portal para resolver un
   resultado incierto sigue pendiente.
+
+## Registro de prueba productiva detenida · 2026-12-22
+
+Se ejecutó la aplicación contra un caso real en modo de preparación. La consulta
+coincidió con los datos del encargo para una causa y el portal habilitó la
+acción de descargo. El portal presentó su advertencia estándar de pérdida del
+beneficio de pago voluntario. Se observó la advertencia y se detuvo el flujo
+antes de aceptarla, cargar adjuntos o confirmar el trámite.
+
+La pantalla del portal especificó que el descargo debe ser JPG/JPEG legible e
+incluir nombre completo, firma y DNI. El archivo genérico disponible no cumple
+ese requisito. No se adjuntó ningún documento ni se presentó el descargo.
+
+El acta quedó seleccionada en el borrador “Descargos (1)”. Se intentó retirar
+esa selección, pero el entorno no resolvió el dominio del portal (`ERR_NAME_NOT_RESOLVED`),
+por lo que la retirada no pudo verificarse. El caso quedó persistido como
+`REVISAR` en el seguimiento local. Las capturas y el manifiesto del caso se
+conservan bajo `var/evidencia/`, fuera de Git. El registro local no incluye
+credenciales, DNI ni número de trámite.
+
+Antes de continuar se necesita el descargo final firmado con los campos
+exigidos. También hay que comprobar el borrador del portal, porque la selección
+podría seguir pendiente. No se debe repetir la selección a ciegas ni interpretar
+la preparación como una presentación.

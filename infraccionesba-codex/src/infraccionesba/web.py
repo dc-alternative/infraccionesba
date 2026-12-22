@@ -215,9 +215,15 @@ def agrupar_casos(trabajos, operaciones, historial=(), conciliaciones=()):
         caso["validacion_portal"] = validacion_por_caso.get(caso["id_caso"])
         if caso["validacion_portal"]:
             validacion = caso["validacion_portal"]
-            caso["estado"] = "PREVALIDADO" if validacion["estado"] == "COINCIDE" else "REVISAR"
+            estado_operativo = caso["estado"]
+            if validacion["estado"] != "COINCIDE" or estado_operativo in (
+                    "REVISAR", "BLOQUEADO"):
+                caso["estado"] = "REVISAR" if estado_operativo != "BLOQUEADO" else "BLOQUEADO"
+            else:
+                caso["estado"] = "PREVALIDADO"
             caso["actualizado"] = max(caso["actualizado"], validacion["actualizado"])
             caso["fases"][2]["estado"] = (
+                "REVISAR" if caso["estado"] in ("REVISAR", "BLOQUEADO") else
                 "VALIDADO" if validacion["estado"] == "COINCIDE" else "REVISAR")
         resultado.append(caso)
     return sorted(resultado, key=lambda c: (c["actualizado"], c["id_caso"]), reverse=True)

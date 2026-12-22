@@ -160,6 +160,12 @@ class WebTest(unittest.TestCase):
             self.assertIn("Actas vistas en el portal para el dominio",page)
             self.assertIn("ACTA-TEST-001",page)
 
+            ops=[{"caso":"C-SAMPLE","acta":"ACTA-TEST-001","estado":"REVISAR",
+                  "actualizado":"2026-12-22 16:00"}]
+            blocked=web.agrupar_casos(jobs,ops,[],conciliacion)[0]
+            self.assertEqual(blocked["estado"],"REVISAR")
+            self.assertEqual(blocked["fases"][2]["estado"],"REVISAR")
+
     def test_portal_amount_or_count_mismatch_is_persisted_as_review(self):
         with tempfile.TemporaryDirectory() as temp:
             db=Path(temp)/"portal.sqlite"
