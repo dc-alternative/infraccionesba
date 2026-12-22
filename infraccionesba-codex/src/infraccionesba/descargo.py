@@ -3,6 +3,7 @@ import re
 from time import sleep
 import unicodedata
 from urllib.parse import urlsplit
+from .domain import FORMATOS_ROLES_ADJUNTOS, roles_para_cantidad_adjuntos
 
 
 def verificar(pagina):
@@ -194,8 +195,10 @@ def seleccionar_motivo(pagina, caso):
 
 
 def preparar(pagina, caso, multas, archivos=(), evidenciar=None):
+    roles_esperados = caso.roles_adjuntos or roles_para_cantidad_adjuntos(len(caso.adjuntos))
     if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
-            or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
+            or not caso.cantidad_causas_objetivo
+            or roles_esperados not in FORMATOS_ROLES_ADJUNTOS):
         raise ValueError("DATOS_PRODUCCION_INCOMPLETOS")
     if len(caso.actas) != 1:
         raise ValueError("PREPARACION_ADMITE_UNA_ACTA")
@@ -274,12 +277,13 @@ def cargar_en_control(control, archivos, verificar_carga):
 
 def adjuntar_archivos(pagina, caso, archivos):
     verificar(pagina)
-    if not archivos or len(caso.adjuntos) != 3:
-        raise ValueError("PAQUETE_DEBE_TENER_TRES_DOCUMENTOS")
+    roles_esperados = caso.roles_adjuntos or roles_para_cantidad_adjuntos(len(caso.adjuntos))
+    if not archivos or not roles_esperados:
+        raise ValueError("PAQUETE_DOCUMENTAL_INVALIDO")
     roles = [getattr(archivo, "rol", "") for archivo in archivos]
-    orden = {"descargo": 0, "dni": 1, "cedula": 2}
-    if (set(roles) != set(orden) or roles.count("descargo") != 1
-            or roles != sorted(roles, key=lambda rol: orden.get(rol, 3))):
+    secuencia = tuple(rol for indice, rol in enumerate(roles)
+                      if indice == 0 or rol != roles[indice - 1])
+    if secuencia != tuple(roles_esperados):
         raise ValueError("ROLES_ADJUNTOS_INVALIDOS")
     controles = pagina.locator('input[type="file"]')
     if controles.count() != 1:

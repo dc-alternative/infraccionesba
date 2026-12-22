@@ -2,12 +2,12 @@
 
 ## Plantilla de entrada y preparación de producción
 
-La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y columnas separadas para descargo, DNI y cédula. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive sigue pendiente. El flujo del portal está implementado, pero su carga y presentación aún requieren validación supervisada de extremo a extremo.
+La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y adjuntos. Admite el esquema existente de descargo, DNI y cédula, o `adjuntos_identidad` con dos fotos combinadas de frente/dorso o cuatro fotos separadas por documento y cara. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive sigue pendiente. El flujo del portal está implementado, pero su carga y presentación aún requieren validación supervisada de extremo a extremo.
 
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.
 El código del portal ya incluye consulta, selección de acta, preparación y
-verificación de tres adjuntos, dos barreras y comprobación posterior. La carga
+verificación del paquete documental, dos barreras y comprobación posterior. La carga
 y presentación todavía no se validaron de extremo a extremo en el portal real.
 
 ## Portal real en Windows
@@ -78,9 +78,12 @@ Falta confirmar los formatos que admite el control de carga.
 ## Preparar documentos desde el Excel
 
 Colocá los archivos en una carpeta privada llamada `documentos` junto al Excel.
-En la columna `adjuntos` escribí nombres simples, por ejemplo
-`descargo.pdf;frente.jpg;dorso.jpg`. El orden de la celda determina el orden
-de los documentos. La fila debe tener autorización SI, una patente y una sola acta.
+En la columna `adjuntos` escribí los nombres en el orden establecido para el
+paquete, con tres documentos clásicos o cinco archivos separados por cara.
+Para el formato explícito de identidad usá `adjunto_descargo` y `adjuntos_identidad`.
+En `adjuntos_identidad` cargá dos imágenes combinadas, frente y dorso, o cuatro
+imágenes en el orden DNI frente, DNI dorso, cédula frente y cédula dorso. La
+fila debe tener autorización SI, una patente y una sola acta.
 La preparación local no necesita navegador, credenciales válidas ni acceso a Internet.
 
 Instalá las dependencias de Python con `python -m pip install -e .`.
@@ -184,7 +187,7 @@ de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
 registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
 exportarla a un TAR con checksum y cargarla en el servidor está en
 [Empaquetado y despliegue](docs/06-despliegue.md). `EmpaquetarImagen.ps1`
-requiere Docker y crea la imagen `infraccionesba:0.1.0` dentro de `dist/`,
+requiere Docker y crea la imagen `infraccionesba:0.2.0` dentro de `dist/`,
 con plataforma `linux/amd64` por defecto. Este entorno no tiene Docker CLI ni
 motor accesible, por lo que el TAR todavía no fue construido.
 

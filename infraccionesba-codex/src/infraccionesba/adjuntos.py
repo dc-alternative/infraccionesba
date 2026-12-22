@@ -12,6 +12,8 @@ from uuid import uuid4
 
 from PIL import Image
 
+from .domain import (FORMATOS_ROLES_ADJUNTOS, ROLES_IMAGEN_IDENTIDAD,
+                     roles_para_cantidad_adjuntos)
 from .lote import documentos
 
 
@@ -126,17 +128,23 @@ def preparar_archivos(base, caso, formato="jpg", salida=Path("var/adjuntos")):
     salida.mkdir(parents=True, exist_ok=True)
     final = salida / uuid4().hex
     resultado = []
-    roles = ("descargo", "dni", "cedula") if len(fuentes) == 3 else ()
+    roles = caso.roles_adjuntos or roles_para_cantidad_adjuntos(len(fuentes))
+    if roles and (roles not in FORMATOS_ROLES_ADJUNTOS or len(roles) != len(fuentes)):
+        raise ValueError("ADJUNTOS_INVALIDOS")
+    if not roles:
+        roles = tuple(f"adjunto_{indice}" for indice in range(1, len(fuentes) + 1))
     with TemporaryDirectory(dir=salida) as temporal:
         raiz = Path(temporal)
         paquete = raiz / "paquete"
         paquete.mkdir(mode=0o700)
         vistos = set()
         for indice, fuente in enumerate(fuentes, 1):
-            rol = roles[indice - 1] if roles else f"adjunto_{indice}"
+            rol = roles[indice - 1]
             extension = fuente.suffix.lower()
             if extension not in (".jpg", ".jpeg", ".pdf"):
                 raise ValueError("FORMATO_INVALIDO")
+            if rol in ROLES_IMAGEN_IDENTIDAD and extension not in (".jpg", ".jpeg"):
+                raise ValueError("FOTO_IDENTIDAD_DEBE_SER_JPEG")
             prefijo = f"doc-{indice:04d}"
             copia = raiz / (prefijo + extension)
             shutil.copyfile(fuente, copia)

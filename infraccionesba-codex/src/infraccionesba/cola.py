@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 
 from .excel import leer_casos
+from .domain import FORMATOS_ROLES_ADJUNTOS
 
 
 def importar(db, xlsx, drive_id="LOCAL"):
@@ -40,14 +41,16 @@ def importar(db, xlsx, drive_id="LOCAL"):
             for caso in casos:
                 errores = caso.errores()
                 if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
-                        or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
+                        or not caso.cantidad_causas_objetivo
+                        or caso.roles_adjuntos not in FORMATOS_ROLES_ADJUNTOS):
                     errores = (*errores, "DATOS_PRODUCCION_INCOMPLETOS")
                 estado, codigo = ("BLOQUEADO", errores[0]) if errores else ("PENDIENTE", "VALIDADO")
                 for acta in caso.actas or (f"FILA-{caso.id_caso}",):
                     actuales.add((caso.id_caso, acta))
                     datos = (caso.id_caso, caso.patente, caso.actas, caso.motivo,
                              caso.adjuntos, caso.autorizado, caso.causas_esperadas_portal,
-                             caso.deuda_objetivo, caso.cantidad_causas_objetivo)
+                             caso.deuda_objetivo, caso.cantidad_causas_objetivo,
+                             caso.roles_adjuntos)
                     huella = hashlib.sha256(
                         json.dumps(datos, ensure_ascii=True).encode()).hexdigest()
                     anterior = con.execute(

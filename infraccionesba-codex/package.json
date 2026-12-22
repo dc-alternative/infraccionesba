@@ -6,7 +6,7 @@
     "esbuild": "0.28.2"
   },
   "name": "infraccionesba-control",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "build": "esbuild frontend/torre-motion.js --bundle --minify --format=iife --target=es2020 --outfile=src/infraccionesba/static/torre-motion.js"

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 from PIL import Image
 from infraccionesba.adjuntos import comprimir_jpeg, preparar_archivos
 from infraccionesba.descargo import cargar_en_control
-from infraccionesba.domain import Caso
+from infraccionesba.domain import Caso, ROLES_ADJUNTOS_CARAS, ROLES_ADJUNTOS_IDENTIDAD_COMBINADA
 
 
 class AdjuntosTest(unittest.TestCase):
@@ -64,6 +64,35 @@ class AdjuntosTest(unittest.TestCase):
         for cambios in (dict(autorizado=False), dict(adjuntos=("../otro.pdf",)), dict(adjuntos=())):
             with self.assertRaises(ValueError):
                 preparar_archivos(self.base, replace(self.caso, **cambios), salida=self.salida)
+
+    def test_prepara_cuatro_fotos_individuales_en_orden_de_caras(self):
+        nombres = ("descargo.jpg", "dni-frente.jpg", "dni-dorso.jpg",
+                   "cedula-frente.jpg", "cedula-dorso.jpg")
+        for index, nombre in enumerate(nombres):
+            Image.new("RGB", (12, 12), (index * 37, 120, 220 - index * 29)).save(
+                self.docs / nombre)
+        caso = replace(self.caso, adjuntos=nombres, roles_adjuntos=ROLES_ADJUNTOS_CARAS)
+        archivos = preparar_archivos(self.base, caso, "original", self.salida)
+        self.assertEqual(tuple(a.rol for a in archivos), ROLES_ADJUNTOS_CARAS)
+        self.assertEqual(tuple(a.ruta.name for a in archivos), tuple(
+            f"doc-{index:04d}.jpg" for index in range(1, 6)))
+
+    def test_admite_dos_imagenes_combinadas_y_rechaza_pdf_en_cara_identidad(self):
+        for index, nombre in enumerate(("descargo.jpg", "frente-combinado.jpg",
+                                        "dorso-combinado.jpg")):
+            Image.new("RGB", (12, 12), (index * 53, 100, 200 - index * 41)).save(
+                self.docs / nombre)
+        caso = replace(self.caso,
+                       adjuntos=("descargo.jpg", "frente-combinado.jpg", "dorso-combinado.jpg"),
+                       roles_adjuntos=ROLES_ADJUNTOS_IDENTIDAD_COMBINADA)
+        archivos = preparar_archivos(self.base, caso, "original", self.salida)
+        self.assertEqual(tuple(a.rol for a in archivos), ROLES_ADJUNTOS_IDENTIDAD_COMBINADA)
+
+        (self.docs / "frente-combinado.jpg").rename(self.docs / "frente-combinado.pdf")
+        invalid = replace(caso, adjuntos=("descargo.jpg", "frente-combinado.pdf",
+                                          "dorso-combinado.jpg"))
+        with self.assertRaisesRegex(ValueError, "FOTO_IDENTIDAD_DEBE_SER_JPEG"):
+            preparar_archivos(self.base, invalid, "original", self.salida)
 
     def test_comprime_jpeg_bajo_limite_del_portal_sin_tocar_original(self):
         origen = self.docs / "grande.jpg"

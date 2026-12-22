@@ -4,9 +4,10 @@
 
 La imagen contiene el panel de seguimiento, la sincronización manual de Excel
 desde Drive y la cola validada. Incluye la biblioteca cliente de Drive y
-Poppler para preparación local. No ejecuta descargos en el portal, no carga
-documentos ni confirma formularios. El despliegue en Chile debe empezar como
-staging privado.
+Poppler para preparación local. Incluye el bundle local de Motion y el nuevo
+contrato Excel para adjuntos de identidad en dos fotos combinadas o cuatro
+fotos separadas. No ejecuta descargos en el portal ni confirma formularios.
+El despliegue en Chile debe empezar como staging privado.
 
 El panel agrupa por caso y muestra cada acta objetivo, su estado en cola y el
 estado registrado por el worker. Las fases sin integración —adjuntos, portal y
@@ -63,8 +64,8 @@ el ID de carpeta. Para exportar una imagen transportable ejecutá:
 .\EmpaquetarImagen.ps1
 ```
 
-El script construye `infraccionesba:0.1.0`, lo guarda en
-`dist/infraccionesba-0.1.0.tar` y genera su archivo SHA-256. `dist/` se excluye
+El script construye `infraccionesba:0.2.0`, lo guarda en
+`dist/infraccionesba-0.2.0.tar` y genera su archivo SHA-256. `dist/` se excluye
 de Git. Transferí el TAR, su checksum y `compose.server.yaml` por un canal
 administrado. No envíes `.env` ni el JSON de cuenta de servicio junto con la
 imagen.
@@ -74,8 +75,8 @@ imagen.
 En una carpeta privada del servidor, verificá el checksum y cargá la imagen:
 
 ```bash
-sha256sum -c infraccionesba-0.1.0.tar.sha256
-docker image load --input infraccionesba-0.1.0.tar
+sha256sum -c infraccionesba-0.2.0.tar.sha256
+docker image load --input infraccionesba-0.2.0.tar
 ```
 
 Copiá `compose.server.yaml`, creá `.env` a partir de `.env.example` y colocá

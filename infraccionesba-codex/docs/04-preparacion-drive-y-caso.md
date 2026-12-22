@@ -4,9 +4,9 @@
 
 La carpeta indicada para el contexto contiene un `Contexto_funcional.txt` vacío. La carpeta del caso real contiene tres imágenes JPEG. No se encontró un Excel ni un PDF de descargo. Los documentos no se copiaron al repositorio. Se abrió una sesión supervisada de solo lectura para comprobar el acceso. El portal mostró la pantalla de constitución del Domicilio Vial Electrónico antes del listado. No se seleccionó un acta, no se adjuntó documentación y no se presentó un descargo.
 
-La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Conserva los campos existentes y agrega `causas_esperadas_portal`, `deuda_objetivo`, `cantidad_causas_objetivo`, `adjunto_descargo`, `adjunto_dni` y `adjunto_cedula`. El lector busca encabezados dentro de las primeras 20 filas. En esta plantilla están en la fila 6. Los identificadores se guardan como texto, las listas de actas se separan con punto y coma, y la cantidad objetivo debe coincidir con el número de actas indicado. La deuda se expresa como importe ARS con punto decimal y dos decimales, sin separador de miles, por ejemplo `1234567.89`.
+La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Incluye `causas_esperadas_portal`, `deuda_objetivo`, `cantidad_causas_objetivo`, `adjunto_descargo`, `adjunto_dni`, `adjunto_cedula` y `adjuntos_identidad`. El lector busca encabezados dentro de las primeras 20 filas. En la plantilla están en la fila 6. Los identificadores se guardan como texto, las listas se separan con punto y coma, y la cantidad objetivo debe coincidir con el número de actas indicado. La deuda se expresa como importe ARS con punto decimal y dos decimales, sin separador de miles, por ejemplo `1234567.89`.
 
-Las columnas separadas de adjuntos deben señalar el escrito genérico de descargo, DNI y cédula del vehículo, en ese orden lógico. En Drive se ingresan IDs de archivo. El preparador local existente espera nombres simples de archivo dentro de `documentos/`. La descarga/resolución de referencias Drive a archivos locales todavía falta, así que no se debe asumir que el ciclo Drive-adjuntos está terminado. La importación/sincronización actual de Excel tampoco hace por sí sola esa descarga.
+Se admiten dos esquemas de archivos. El existente usa `adjunto_descargo`, `adjunto_dni` y `adjunto_cedula`. El esquema de lados usa `adjunto_descargo` más `adjuntos_identidad`, que lleva dos imágenes combinadas (frente y dorso de ambos documentos en cada foto) o cuatro imágenes en el orden DNI frente, DNI dorso, cédula frente y cédula dorso. No mezclar los esquemas. El campo nuevo admite exactamente 2 o 4 referencias. En Drive se ingresan IDs separados por punto y coma. El preparador local espera nombres simples dentro de `documentos/`. La descarga/resolución de referencias Drive a archivos locales todavía falta, así que no se debe asumir que el ciclo Drive-adjuntos está terminado.
 
 ## Estructura de carpetas recomendada en Drive
 
@@ -41,12 +41,12 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 5. Preparar los archivos en orden, sin modificar los originales. Si se convierte un PDF a imágenes, revisar visualmente todas las páginas, legibilidad, orientación, firma y correspondencia con el caso. Guardar huellas de originales y derivados.
 6. Consultar el portal y reconciliar titular, patente, acta exacta y elegibilidad. Guardar evidencia de la consulta. Una coincidencia automática no reemplaza la revisión humana.
 7. Abrir la acción de descargo solo para cada acta aprobada. Capturar selección, dominio y pantalla del formulario. Las actas fuera de la lista objetivo no se seleccionan ni reciben adjuntos.
-8. Adjuntar descargo, DNI y cédula en una selección múltiple. Un documento puede producir más de una imagen por sus páginas. Comprobar que el portal muestra todos los nombres esperados antes del primer botón de confirmación.
+8. Adjuntar el descargo y las imágenes de identidad en una selección múltiple. El paquete puede contener 3 archivos en el formato existente, 3 en modo combinado o 5 en modo separado por cara. Comprobar que el portal muestra todos los nombres esperados antes del primer botón de confirmación.
 9. Antes del primer clic, comparar en pantalla dominio, acta(s), total seleccionado y deuda objetivo contra la fila aprobada. Capturar la revisión. Cualquier diferencia bloquea la operación.
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
 
-El recorrido de Chrome (predeterminado) implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` carga y verifica los tres archivos, pero se detiene antes del primer botón de confirmación. Para continuar se agregan `--enviar --confirmar-final`. El operador debe escribir `ENVIAR <acta>` antes de la primera barrera y `CONFIRMAR <acta>` después de que el portal muestre la segunda. Si la segunda frase no coincide, el programa cancela esa barrera y deja el caso en `REVISAR`. El flujo reserva el acta antes del primer clic y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+El recorrido de Chrome implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` carga y verifica el paquete definido en la planilla, pero se detiene antes del primer botón de confirmación. Para continuar se agregan `--enviar --confirmar-final`. El operador debe escribir `ENVIAR <acta>` antes de la primera barrera y `CONFIRMAR <acta>` después de que el portal muestre la segunda. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
 
 En un acceso previo, el portal quedó en la pantalla de constitución del Domicilio Vial Electrónico. El programa detecta ese requisito, guarda una captura privada y pausa para revisión humana. No completa ni confirma el registro. Si el operador autorizado lo resuelve en el navegador, la aplicación vuelve a consultar y continúa solo al detectar Mi Web. Si la pantalla sigue igual, se detiene sin seleccionar actas. Después se verificó mediante consulta real de solo lectura un caso, con coincidencia entre encargo y listado. También se comprobó que la acción de Descargo estaba habilitada para el acta exacta, sin pulsarla ni seleccionar el acta.
 
@@ -55,15 +55,15 @@ Para una ejecución local supervisada, el comando se amplía por etapas:
 ```powershell
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar
-# Solo tras revisar que los tres adjuntos son correctos, ejecutar el flujo confirmado
+# Solo tras revisar todos los adjuntos configurados, ejecutar el flujo confirmado
 python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar --confirmar-final
 ```
 
-Antes de cargar, la aplicación vuelve a comprobar roles e integridad de los tres
-archivos y muestra la acta, dominio, causas, importe, nombres, tamaños y hashes.
+Antes de cargar, la aplicación vuelve a comprobar roles e integridad de todos
+los archivos y muestra la acta, dominio, causas, importe, nombres, tamaños y hashes.
 Solicita revisar visualmente el contenido y exige `CARGAR <acta>`. Si la frase
 no coincide, no toca el selector de archivos ni reserva la acta. El primer
-comando se detiene tras cargar y verificar los tres documentos. El segundo
+comando se detiene tras cargar y verificar todos los documentos. El segundo
 habilita la primera confirmación con `ENVIAR <acta>` y solicita `CONFIRMAR
 <acta>` ante la segunda barrera del portal. Una respuesta incorrecta en esa
 segunda etapa cancela la confirmación. Las frases registran aprobación del
@@ -84,6 +84,22 @@ portal muestra el límite de 500 KB o `Request Entity Too Large`/HTTP 413. El
 estado `Descargo pendiente de resolución` del acta se reconoce como constancia
 de presentación, sin confundirlo con la resolución jurídica.
 
+### Cantidad de imágenes y límite observado
+
+La aplicación acepta el escrito más dos fotos combinadas de frente/dorso, o el
+escrito más cuatro fotos separadas para DNI y cédula. Las imágenes de identidad
+se deben proporcionar como JPEG y el Excel debe declarar el modo y el orden.
+También sigue disponible el formato histórico de tres referencias, incluidos
+documentos PDF multipágina que se convierten a imágenes.
+
+El portal mostró `Request Entity Too Large` en un intento previo con cinco
+imágenes. La carga posterior redujo el paquete a 657.050 bytes, pero una
+protección de estado detuvo el siguiente intento antes de confirmar. Por eso no
+hay evidencia de que cinco archivos o ese tamaño sean aceptados por el portal.
+Se conservan los límites preventivos actuales y el modo de 2/4 fotos queda
+implementado y probado con controles simulados. La aceptación real de cada
+variante necesita verificación supervisada antes de darla por validada.
+
 ## Manifiesto mínimo de evidencia
 
 La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. Después de detectar `PRESENTADO`, Chromium produce un PDF con nombre `{DOMINIO}_{ACTA}_{TOTAL}.pdf`, la hora visible de Argentina, la pantalla completa y la conciliación básica, siguiendo la acción de imprimir y guardar como PDF vista en el video. El panel valida la huella y ofrece el archivo mediante autenticación. La aplicación no guarda credenciales, número de trámite ni DNI en el manifiesto. La E2E debe comprobar que la impresión final refleja el estado posterior a la confirmación.
@@ -97,6 +113,6 @@ La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC
 - Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta revisan estos dos datos cuando se completan. Después de una consulta real, el resultado se guarda sin credenciales en SQLite y el panel muestra esperado, observado y el motivo de revisión.
 - Implementar descarga de adjuntos por ID de Drive y exportación de resultados.
 - Verificar límites de tamaño y formato aceptado por el portal. La observación anterior encontró requisito de imagen JPEG legible con nombre, firma y DNI, pero no confirmó el flujo de adjuntar ni sus límites.
-- Validar los cambios de DOM y el flujo de navegador de extremo a extremo. El siguiente ensayo debe ser supervisado, comprobar primero el listado/acta/deuda y revisar los tres adjuntos antes de cualquier confirmación.
+- Validar los cambios de DOM y el flujo de navegador de extremo a extremo. El siguiente ensayo debe ser supervisado, comprobar primero el listado/acta/deuda y revisar todos los adjuntos antes de cualquier confirmación.
 
 Esta preparación no acredita suficiencia jurídica de los documentos ni autorización de presentación. La revisión del contenido y la decisión de continuar corresponden al responsable autorizado.

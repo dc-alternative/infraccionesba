@@ -262,6 +262,24 @@ class WebTest(unittest.TestCase):
             self.assertNotIn("dni",columnas)
             self.assertNotIn("numero_tramite",columnas)
 
+    def test_import_queue_admits_four_identity_sides_as_five_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            xlsx, db = root / "input.xlsx", root / "state.sqlite"
+            book = Workbook()
+            sheet = book.active
+            sheet.title = "Casos"
+            sheet.append(CAMPOS_PRODUCCION)
+            sheet.append(("C1", "AA000AA", "12345678", "00112233445", "M",
+                          "A1", "MOTIVO", "", "SI", "1", "175500.00", "1",
+                          "drive-descargo", "", "", "dni-f.jpg;dni-d.jpg;"
+                          "cedula-f.jpg;cedula-d.jpg"))
+            book.save(xlsx)
+            book.close()
+            result = importar(db, xlsx, "drive-file-0001")
+            self.assertEqual(result["importados"], 1)
+            self.assertEqual(listar(db)[0]["adjuntos_count"], 5)
+
     def test_import_blocks_legacy_row_without_production_controls(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); xlsx=root/"old.xlsx"; db=root/"queue.sqlite"

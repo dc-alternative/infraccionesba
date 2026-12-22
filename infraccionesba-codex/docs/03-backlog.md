@@ -18,9 +18,10 @@
 - [ ] Descargar adjuntos referenciados por cada fila y colocar los casos validados en una cola.
 - [ ] Validar documentos reales y snapshot/hash de la aprobación.
 - [x] Implementar preparación local de PDF/JPEG en orden y control de integridad antes de seleccionar el acta.
+- [x] Admitir en el Excel 2 fotos combinadas o 4 fotos separadas para identidad, con roles y orden explícitos. La aceptación por el portal real sigue sin verificar.
 - [x] Panel local de seguimiento de solo lectura y Compose con base SQLite persistente.
 - [x] Probar orden, integridad y conversión de adjuntos con fixtures sintéticos.
-- [x] Implementar selección exacta, prevalidación, carga de tres archivos en el formulario y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
+- [x] Implementar selección exacta, prevalidación, carga múltiple del paquete configurado y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
 - [x] Implementar flujo supervisado con vista previa de adjuntos y dos confirmaciones ligadas al acta exacta; sin token de operador, no se reserva ni se pulsa el primer botón.
 - [x] Verificar la advertencia del portal sobre pérdida del beneficio de pago voluntario y exigir autorización exacta antes de aceptarla. Reutilizar la acta si ya quedó en Descargos para recuperarse de una pausa.
 - [x] Persistir estados por acta y bloquear reenvíos; los resultados ambiguos quedan en revisión. La reconciliación real de estados ENVIANDO sigue pendiente.

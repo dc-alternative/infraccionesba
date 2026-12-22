@@ -2,13 +2,16 @@ from pathlib import Path
 from decimal import Decimal, InvalidOperation
 import re
 from openpyxl import load_workbook
-from .domain import Caso
+from .domain import (Caso, ROLES_ADJUNTOS_CARAS,
+                     ROLES_ADJUNTOS_DOCUMENTOS,
+                     ROLES_ADJUNTOS_IDENTIDAD_COMBINADA,
+                     roles_para_cantidad_adjuntos)
 
 CAMPOS = ("id_caso", "patente", "dni", "numero_tramite", "sexo", "actas",
           "motivo", "adjuntos", "autorizado")
 CAMPOS_PRODUCCION = CAMPOS + (
     "causas_esperadas_portal", "deuda_objetivo", "cantidad_causas_objetivo",
-    "adjunto_descargo", "adjunto_dni", "adjunto_cedula",
+    "adjunto_descargo", "adjunto_dni", "adjunto_cedula", "adjuntos_identidad",
 )
 
 
@@ -56,12 +59,22 @@ def leer_casos(path: Path) -> list[Caso]:
                 return items
             adjuntos_separados = tuple(valores[k] for k in (
                 "adjunto_descargo", "adjunto_dni", "adjunto_cedula"))
-            if any(adjuntos_separados):
+            identidad = lista("adjuntos_identidad")
+            if identidad:
+                if (not adjuntos_separados[0] or adjuntos_separados[1:]
+                        != ("", "") or valores["adjuntos"] or len(identidad) not in (2, 4)):
+                    raise ValueError(f"ADJUNTOS_INCOMPLETOS fila {numero}")
+                adjuntos = (adjuntos_separados[0], *identidad)
+                roles_adjuntos = (ROLES_ADJUNTOS_IDENTIDAD_COMBINADA
+                                  if len(identidad) == 2 else ROLES_ADJUNTOS_CARAS)
+            elif any(adjuntos_separados):
                 if not all(adjuntos_separados) or valores["adjuntos"]:
                     raise ValueError(f"ADJUNTOS_INCOMPLETOS fila {numero}")
                 adjuntos = adjuntos_separados
+                roles_adjuntos = ROLES_ADJUNTOS_DOCUMENTOS
             else:
                 adjuntos = lista("adjuntos")
+                roles_adjuntos = roles_para_cantidad_adjuntos(len(adjuntos))
             objetivo = valores["cantidad_causas_objetivo"]
             if objetivo and (not objetivo.isdigit() or int(objetivo) != len(lista("actas"))):
                 raise ValueError(f"CANTIDAD_CAUSAS_NO_COINCIDE fila {numero}")
@@ -81,7 +94,7 @@ def leer_casos(path: Path) -> list[Caso]:
                 valores["id_caso"], valores["patente"].upper(), valores["dni"],
                 valores["numero_tramite"], valores["sexo"], lista("actas"),
                 valores["motivo"], adjuntos, valores["autorizado"].upper() == "SI",
-                esperadas, deuda, objetivo
+                esperadas, deuda, objetivo, roles_adjuntos
             ))
         if len({c.id_caso for c in casos}) != len(casos):
             raise ValueError("CASOS_DUPLICADOS")

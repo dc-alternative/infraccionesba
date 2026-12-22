@@ -1,6 +1,6 @@
 services:
   web:
-    image: infraccionesba:0.1.0
+    image: infraccionesba:0.2.0
     build: .
     init: true
     ports:

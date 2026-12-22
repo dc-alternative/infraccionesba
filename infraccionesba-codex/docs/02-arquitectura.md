@@ -37,6 +37,12 @@ Una fila = un caso agrupable para una misma persona/patente.
 
 El demo admite referencias ficticias; la integración real debe verificar vigencia, contenido/tamaño, asociaciones y disponibilidad de todos los documentos. Si cambia una fila aprobada, invalidar aprobación o exigir nueva aprobación.
 
+El contrato de adjuntos conserva el formato clásico descargo/DNI/cédula. También
+admite un formato explícito de descargo más dos fotos combinadas de frente y
+dorso, o cuatro fotos separadas en el orden DNI frente/dorso y cédula
+frente/dorso. El orden y los roles se incorporan a la huella de la fila. Esta
+capacidad de la aplicación no confirma que el portal acepte el tamaño total.
+
 ## Salida propuesta
 id_caso, acta, estado, fecha_hora, codigo_error, enlace_pdf, id_confirmacion (si el portal lo provee). Una fila por acta en el resultado. No duplicar credenciales personales en resultados.
 

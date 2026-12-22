@@ -289,6 +289,58 @@ class PruebaDescargo(unittest.TestCase):
             control.set_input_files.assert_called_once_with(
                 [p.ruta.resolve() for p in paths])
 
+    def test_adjuntar_admite_dos_fotos_combinadas_frente_y_dorso(self):
+        with tempfile.TemporaryDirectory() as temp:
+            roles = ("descargo", "dni_cedula_frente", "dni_cedula_dorso")
+            caso = replace(self.caso_produccion,
+                           adjuntos=("descargo", "frente", "dorso"),
+                           roles_adjuntos=roles)
+            paths = []
+            for index, rol in enumerate(roles, 1):
+                path = Path(temp) / f"doc-{index}.jpg"
+                path.write_bytes(path.name.encode())
+                paths.append(Archivo(path, digest(path), rol))
+            control = MagicMock()
+            control.page.url = self.p.url
+            control.count.return_value = 1
+            control.is_enabled.return_value = True
+            control.get_attribute.side_effect = lambda key: {
+                "type": "file", "multiple": "multiple", "accept": ".jpg,.jpeg"}[key]
+            control.evaluate.return_value = [p.ruta.name for p in paths]
+            self.p.locator.return_value.count.return_value = 1
+            self.p.locator.return_value.first = control
+            self.p.locator.return_value.inner_text.return_value = " ".join(
+                p.ruta.name for p in paths)
+            adjuntar_archivos(self.p, caso, tuple(paths))
+            control.set_input_files.assert_called_once_with([p.ruta.resolve() for p in paths])
+
+    def test_adjuntar_admite_cuatro_fotos_separadas_y_exige_orden(self):
+        with tempfile.TemporaryDirectory() as temp:
+            roles = ("descargo", "dni_frente", "dni_dorso", "cedula_frente", "cedula_dorso")
+            caso = replace(self.caso_produccion,
+                           adjuntos=("D", "DF", "DD", "CF", "CD"),
+                           roles_adjuntos=roles)
+            paths = []
+            for index, rol in enumerate(roles, 1):
+                path = Path(temp) / f"doc-{index}.jpg"
+                path.write_bytes(path.name.encode())
+                paths.append(Archivo(path, digest(path), rol))
+            control = MagicMock()
+            control.page.url = self.p.url
+            control.count.return_value = 1
+            control.is_enabled.return_value = True
+            control.get_attribute.side_effect = lambda key: {
+                "type": "file", "multiple": "multiple", "accept": ".jpg,.jpeg"}[key]
+            control.evaluate.return_value = [p.ruta.name for p in paths]
+            self.p.locator.return_value.count.return_value = 1
+            self.p.locator.return_value.first = control
+            self.p.locator.return_value.inner_text.return_value = " ".join(
+                p.ruta.name for p in paths)
+            adjuntar_archivos(self.p, caso, tuple(paths))
+            control.set_input_files.assert_called_once_with([p.ruta.resolve() for p in paths])
+            with self.assertRaisesRegex(ValueError, "ROLES_ADJUNTOS_INVALIDOS"):
+                adjuntar_archivos(self.p, caso, tuple(reversed(paths)))
+
     def test_adjuntar_espera_a_que_el_portal_refleje_los_archivos(self):
         with tempfile.TemporaryDirectory() as temp:
             paths=[]

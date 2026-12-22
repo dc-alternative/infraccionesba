@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "infraccionesba-starter"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = ["openpyxl>=3.1,<4", "Pillow>=10", "fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1"]
 

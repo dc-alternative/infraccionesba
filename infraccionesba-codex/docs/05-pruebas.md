@@ -21,7 +21,7 @@ importada. También hay fixtures Drive para paginación, archivo dentro/fuera de
 la carpeta autorizada, descarga atómica, sincronización idempotente y errores
 del panel con/sin autenticación. Los ensayos sintéticos del ciclo de archivos
 convierten un PDF de dos páginas, mantienen intactos los originales y verifican
-las huellas de los tres documentos. La vista por caso agrupa actas, fases y
+huellas y roles de los archivos. La vista por caso agrupa actas, fases y
 transiciones. `panel_demo` permite recorrer PROCESANDO, ENVIANDO y un final
 parcial de ejemplo en una SQLite aislada.
 
@@ -29,7 +29,7 @@ La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
 
-La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y pausa para una revisión humana. No completa ese requisito y solo retoma al encontrar Mi Web después de la acción manual. Antes de cargar documentos, la ejecución comprueba los roles y la integridad SHA-256 de los tres archivos, presenta nombres y tamaños junto con acta, dominio, cantidad de causas y deuda objetivo, y exige `CARGAR <acta>`. La instrucción pide verificar visualmente contenido, legibilidad, titular, dominio y autorización. `--enviar` se detiene después de verificar los documentos cargados, sin reservar el acta. El flujo completo requiere además `ENVIAR <acta>` y `CONFIRMAR <acta>`. Una respuesta incorrecta antes de cargar bloquea el selector de archivos. Una respuesta incorrecta en la segunda barrera cancela la confirmación y deja el caso para revisión.
+La consulta detecta la pantalla observada de constitución del Domicilio Vial Electrónico y pausa para una revisión humana. Antes de cargar documentos, la ejecución comprueba los roles y la integridad SHA-256 de todos los archivos del paquete, presenta nombres y tamaños junto con acta, dominio, cantidad de causas y deuda objetivo, y exige `CARGAR <acta>`. La instrucción pide verificar visualmente contenido, legibilidad, titular, dominio y autorización.
 
 La conciliación de una consulta del portal queda guardada por caso. El panel
 muestra dominio, cantidad de causas y deuda esperados y observados, con
@@ -42,6 +42,12 @@ capturar falla, el motivo se conserva y el panel lo indica. Un evento posterior
 de avance o resultado oculta el diagnóstico antiguo.
 
 ## Flujos todavía no verificados de extremo a extremo
+
+- El Excel admite el formato clásico de tres documentos, dos fotos combinadas
+  de identidad o cuatro fotos separadas por documento y cara. Las dos variantes
+  nuevas tienen pruebas simuladas de esquema, orden y selección múltiple. No se
+  han confirmado en vivo. Un intento anterior de cinco imágenes recibió HTTP
+  413 y el intento posterior no llegó a confirmarse.
 
 - Descarga de adjuntos referenciados desde Drive y resolución de IDs a los tres
   tipos de documento. El sincronizador actual descarga el Excel, pero aún no
