@@ -13,6 +13,7 @@ from fastapi import Depends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi import Query
 import secrets
 from contextlib import closing
@@ -20,6 +21,8 @@ from contextlib import closing
 app = FastAPI(title="Torre de Control · InfraccionesBA")
 DB = Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite"))
 EVIDENCE_DIR = Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia"))
+STATIC_DIR = Path(__file__).with_name("static")
+app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="assets")
 security = HTTPBasic()
 
 
@@ -431,7 +434,7 @@ def inicio():
     }
 
     def chip(state):
-        return (f'<span class="chip {tone.get(state, "quiet")}" role="status">'
+        return (f'<span class="chip {tone.get(state, "quiet")}" data-state="{html.escape(state, quote=True)}" role="status">'
                 f'<span class="chip-dot" aria-hidden="true"></span>'
                 f'{html.escape(label.get(state, state.replace("_", " ").title()))}</span>')
 
@@ -453,13 +456,13 @@ def inicio():
                           if estado_evidencia == "EVIDENCIA_PENDIENTE" else
                           "Sin respaldo PDF registrado"),
         }
-        phases = "".join(f"""<li class="phase {tone.get(fase['estado'], 'quiet')}">
+        phases = "".join(f"""<li class="phase {tone.get(fase['estado'], 'quiet')}" data-phase="{html.escape(fase['nombre'], quote=True)}">
 <span class="phase-number">{i:02}</span><div class="phase-label"><strong>{html.escape(fase['nombre'])}</strong>
 <small>{html.escape(fase_desc.get(fase['nombre'], ''))}</small></div>{chip(fase['estado'])}</li>"""
             for i, fase in enumerate(caso["fases"], 1))
         actas = []
         for i, acta in enumerate(caso["actas"], 1):
-            events = "".join(f"""<li class="event {tone.get(item['estado'], 'quiet')}">
+            events = "".join(f"""<li class="event {tone.get(item['estado'], 'quiet')}" data-event-id="{html.escape(str(item['estado']) + '|' + str(item['fecha']), quote=True)}">
 <span class="event-dot" aria-hidden="true"></span><div class="event-body">
 <strong>{html.escape(label.get(item['estado'], item['estado'].replace('_', ' ').title()))}</strong>
 <time>{html.escape(formato_hora_argentina(item['fecha']))}</time></div></li>"""
@@ -487,7 +490,7 @@ def inicio():
             elif pdf and pdf.get("estado") == "PENDIENTE":
                 pdf_html = (f'<p class="reason">Presentación verificada. PDF pendiente · '
                             f'{html.escape(pdf.get("motivo", ""))}</p>')
-            actas.append(f"""<article class="acta-card"><div class="acta-title">
+            actas.append(f"""<article class="acta-card" data-acta="{html.escape(acta['acta'], quote=True)}" data-state="{html.escape(acta['estado'], quote=True)}"><div class="acta-title">
 <div><span class="eyebrow">ACTA OBJETIVO {i:02}</span><h4>{html.escape(acta['acta'])}</h4></div>
 {chip(acta['estado'])}</div><div class="acta-badges"><span>Cola {chip(acta['estado_cola'])}</span>
 <span>Portal {chip(acta['estado_portal'])}</span></div><h5>Historial</h5>
@@ -517,7 +520,7 @@ def inicio():
 <div><span>Resultado</span><strong>{html.escape(str(conciliacion['mensaje']))}</strong></div></div>
 <div class="portal-actas"><div><span>Actas elegidas</span><strong>{html.escape(actas_esperadas)}</strong></div>
 <div><span>Actas vistas en el portal para el dominio</span><strong>{html.escape(actas_observadas)}</strong></div></div></section>"""
-        return f"""<article class="case-card" data-search="{search}">
+        return f"""<article class="case-card" data-case-id="{html.escape(caso['id_caso'], quote=True)}" data-state="{html.escape(caso['estado'], quote=True)}" data-search="{search}">
 <header class="case-heading"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
 <h2>{html.escape(caso['dominio'] or 'Dominio sin informar')}</h2><p class="domain">{len(caso['actas'])} actas seleccionadas para descargo</p></div>
 <div class="case-status">{chip(caso['estado'])}<small>Último cambio · {html.escape(formato_hora_argentina(caso['actualizado']))}</small></div></header>
@@ -642,11 +645,11 @@ body{{background:var(--page);color:var(--text);font-family:Inter,"Segoe UI",syst
 <section class="metrics" aria-label="Resumen">{metric_html}</section><section id="cases" aria-labelledby="cases-title">
 <div class="listing-head"><div><h2 id="cases-title">Casos en seguimiento</h2><p>El recorrido de cada acta se muestra dentro de su encargo.</p></div>
 <div class="search"><label for="search-case">Buscar caso, dominio o acta</label><input id="search-case" type="search" placeholder="Ej. DEMO-001 o ZZ000ZZ"></div></div>
-<p id="countline">{len(casos)} casos · {sum(c['cantidad_actas'] for c in casos)} actas objetivo</p>
+<p id="countline" aria-live="polite">{len(casos)} casos · {sum(c['cantidad_actas'] for c in casos)} actas objetivo</p>
 <div class="case-list">{cards or '<div class="empty">Todavía no hay casos importados para mostrar.</div>'}</div></section>
 <section class="drive-section" id="drive-title"><h2>Excel en Drive</h2><p>La sincronización importa planillas. Los adjuntos referenciados aún no se descargan automáticamente.</p>
 <ul class="drive-list">{excel_items or '<li class="empty">No hay Excel sincronizados.</li>'}</ul></section>
 <p class="footer-note">Torre de Control · InfraccionesBA. Consulta estados y evidencias registradas.</p></main></div>
-<script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}
-document.getElementById('search-case').addEventListener('input',e=>{{const query=e.target.value.toLowerCase();let visible=0;document.querySelectorAll('.case-card').forEach(card=>{{card.hidden=!card.dataset.search.includes(query);if(!card.hidden)visible++}});document.getElementById('countline').textContent=visible+' casos visibles'}})</script>
+<script src="/assets/torre-motion.js" defer></script>
+<script>async function importar(id){{const r=await fetch('/api/cola/importar?file_id='+encodeURIComponent(id),{{method:'POST'}});alert(JSON.stringify(await r.json()));location.reload()}}</script>
 </html>"""

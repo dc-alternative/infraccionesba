@@ -15,3 +15,6 @@ integrations = ["playwright>=1.45,<2", "google-api-python-client>=2,<3", "google
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+infraccionesba = ["static/*.js"]

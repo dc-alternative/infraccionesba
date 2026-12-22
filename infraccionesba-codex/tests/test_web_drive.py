@@ -218,6 +218,14 @@ class WebTest(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 web.autenticar(HTTPBasicCredentials(username="agent", password="long-secret"))
 
+    def test_torre_motion_bundle_is_served_locally(self):
+        with patch.dict(os.environ, {"WEB_USER": "agent", "WEB_PASSWORD": "long-secret"}):
+            with TestClient(web.app) as client:
+                response = client.get("/assets/torre-motion.js")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("javascript", response.headers["content-type"])
+        self.assertIn("matchMedia", response.text)
+
     def test_api_sanitizes_html_and_reads_db(self):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "status.sqlite"

@@ -173,6 +173,12 @@ procesamiento de lotes.
 
 La interfaz web se llama Torre de Control. Agrupa el seguimiento por caso,
 desglosa sus actas objetivo y presenta sus marcas de tiempo en horario argentino.
+Las transiciones visuales usan Motion para JavaScript, empaquetado como un
+recurso local sin dependencia de CDN. La torre consulta cambios cada 12 segundos
+cuando la pestaña está visible y anima estados, actas y eventos nuevos sin
+recargar la página. Respeta la preferencia del navegador para reducir movimiento.
+Para regenerar el recurso tras cambiar la integración, ejecutá `npm ci` y
+`npm run build`. Docker incluye el archivo generado y no necesita Node en ejecución.
 Las fases
 de adjuntos, portal y evidencia se muestran como pendientes mientras no tengan
 registro real. La imagen incluye cliente Drive y healthcheck. El procedimiento para probarla,
