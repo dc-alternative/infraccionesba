@@ -44,9 +44,17 @@ def main() -> None:
     parser.add_argument("--caso")
     parser.add_argument("--iniciar-sesion", action="store_true")
     parser.add_argument("--preparar", action="store_true", help="Agregar una sola acta y detenerse en Descargos")
+    parser.add_argument("--enviar", action="store_true",
+                        help="Adjuntar documentos y abrir la segunda confirmación del portal")
+    parser.add_argument("--confirmar-final", action="store_true",
+                        help="Aceptar la segunda confirmación de envío, solo con --enviar")
     args = parser.parse_args()
     if args.preparar and not (args.comando == "portal" and args.excel and args.iniciar_sesion):
         parser.error("--preparar requiere portal, --excel e --iniciar-sesion.")
+    if args.enviar and not (args.preparar and args.comando == "portal"):
+        parser.error("--enviar requiere portal --preparar.")
+    if args.confirmar_final and not args.enviar:
+        parser.error("--confirmar-final requiere --enviar.")
     if args.formato and not (args.comando == "adjuntos" or args.preparar):
         parser.error("--formato requiere adjuntos o portal --preparar.")
     if args.comando == "adjuntos" and (not args.excel or args.iniciar_sesion):
@@ -85,7 +93,8 @@ def main() -> None:
                 from .adjuntos import preparar_archivos
                 archivos = preparar_archivos(args.excel.parent, caso, args.formato or "jpg")
                 print(f"Preparados {len(archivos)} archivos en {archivos[0].ruta.parent}")
-            abrir(caso, args.iniciar_sesion, args.preparar, archivos)
+            abrir(caso, args.iniciar_sesion, args.preparar, archivos,
+                  enviar=args.enviar, confirmar_final=args.confirmar_final)
             return
         acciones[args.comando](base)
     except FileExistsError:

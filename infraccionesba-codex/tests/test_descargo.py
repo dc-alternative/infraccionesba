@@ -1,10 +1,15 @@
 import unittest
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+import tempfile
 
-from infraccionesba.descargo import agregar, objetivo, preparar
+from infraccionesba.descargo import (aceptar_segunda_confirmacion, adjuntar_archivos,
+                                     agregar, comprobar_resultado, iniciar_confirmacion,
+                                     objetivo, preparar)
+from infraccionesba.adjuntos import Archivo, digest
 from infraccionesba.domain import Acta, Caso
 
 
@@ -48,8 +53,8 @@ class PruebaDescargo(unittest.TestCase):
         filas.count.return_value = 1
         filas.get_by_text.return_value.count.return_value = 1
         filas.inner_text.return_value = "Dominio: AA000AA"
-        self.assertEqual(preparar(self.p, self.caso_produccion,
-                                  self.listado_importes, self.archivos), "REVISAR_ADVERTENCIA")
+        with self.assertRaisesRegex(ValueError,"ADVERTENCIA_PORTAL_REQUIERE_REVISION"):
+            preparar(self.p, self.caso_produccion, self.listado_importes, self.archivos)
         self.enlace.click.assert_called_once()
         self.p.get_by_text.return_value.click.assert_called_once()
         self.p.locator.return_value.click.assert_not_called()
@@ -65,3 +70,49 @@ class PruebaDescargo(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"DATOS_PRODUCCION_INCOMPLETOS"):
             preparar(self.p,caso,self.listado_importes,self.archivos)
         self.enlace.click.assert_not_called()
+
+    def test_adjuntar_exige_tres_archivos_verificados_en_el_control(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=[]
+            for name in ("doc-0001.jpg","doc-0002.jpg","doc-0003.jpg"):
+                path=Path(temp)/name
+                path.write_bytes(name.encode())
+                paths.append(Archivo(path,digest(path)))
+            control=MagicMock()
+            control.page.url=self.p.url
+            control.count.return_value=1
+            control.is_enabled.return_value=True
+            control.get_attribute.side_effect=lambda key: {
+                "type":"file","multiple":"multiple","accept":".jpg,.jpeg,.pdf"}[key]
+            control.evaluate.return_value=[p.ruta.name for p in paths]
+            self.p.locator.return_value.count.return_value=1
+            self.p.locator.return_value.first=control
+            self.p.locator.return_value.inner_text.return_value=" ".join(
+                p.ruta.name for p in paths)
+            adjuntar_archivos(self.p,self.caso_produccion,tuple(paths))
+            control.set_input_files.assert_called_once()
+
+    def test_dos_barreras_dejan_dialogo_retenido_hasta_aceptacion_explicita(self):
+        dialogo=MagicMock(type="confirm",message="¿Confirma enviar el descargo?")
+        handler={}
+        self.p.on.side_effect=lambda evento, callback: handler.update({evento:callback})
+        boton=MagicMock()
+        boton.count.return_value=1
+        boton.is_enabled.return_value=True
+        boton.click.side_effect=lambda **_: handler["dialog"](dialogo)
+        self.p.get_by_role.return_value=boton
+        pendiente=iniciar_confirmacion(self.p)
+        self.assertEqual(pendiente["tipo"],"dialog")
+        boton.click.assert_called_once_with(no_wait_after=True)
+        dialogo.accept.assert_not_called()
+        aceptar_segunda_confirmacion(self.p,pendiente)
+        dialogo.accept.assert_called_once_with()
+
+    def test_no_marca_presentado_sin_acta_y_acuse(self):
+        self.fila.count.return_value=0
+        self.assertEqual(comprobar_resultado(self.p,self.caso),
+                         "REVISAR_RESULTADO_NO_VERIFICADO")
+        self.fila.count.return_value=1
+        self.fila.inner_text.return_value=(
+            "Acta 01-001. Descargo presentado correctamente")
+        self.assertEqual(comprobar_resultado(self.p,self.caso),"PRESENTADO")

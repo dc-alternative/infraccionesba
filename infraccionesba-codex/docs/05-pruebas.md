@@ -39,11 +39,14 @@ consulta, no la carga de archivos ni la presentación de un descargo.
 - Descarga de adjuntos referenciados desde Drive y resolución de IDs a los tres
   tipos de documento. El sincronizador actual descarga el Excel, pero aún no
   descarga sus adjuntos.
-- Automatización real de selección, carga de los tres documentos y las dos
-  confirmaciones. El adaptador se detiene antes del envío.
-- Captura y almacenamiento de evidencia visual y comprobante de presentación.
-- Navegador Playwright/Edge, sesión RENAPER y cambios de DOM del portal. Playwright
-  y credenciales Drive no están instalados/configurados en este entorno.
+- Flujo de Edge de extremo a extremo contra el portal real. Selección, carga
+  múltiple, confirmación retenida, protección contra reenvío y captura local
+  tienen pruebas unitarias simuladas, pero todavía no se ha enviado un descargo
+  desde la aplicación.
+- Verificación de acuse y descarga del comprobante PDF. El flujo queda en
+  `REVISAR` si no encuentra una confirmación inequívoca.
+- Sesión RENAPER y cambios de DOM del portal. Playwright está instalado solo en
+  `var/pydeps` para este entorno de prueba y no está incluido en la imagen Docker.
 - Construcción y arranque de la imagen Docker. Docker no está instalado aquí.
 
 La falta de estas pruebas impide afirmar seguridad total o preparación para

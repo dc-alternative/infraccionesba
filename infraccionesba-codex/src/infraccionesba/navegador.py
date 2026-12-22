@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 import re
 import os
 from pathlib import Path
+from time import sleep
 from .excel import leer_casos
 
 INICIO = "https://infraccionesba.gba.gob.ar/"
@@ -66,7 +67,8 @@ def completar(pagina, caso, iniciar=False):
         pagina.locator('button[type="submit"]:enabled').click(timeout=4000)
 
 
-def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
+def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
+          enviar=False, confirmar_final=False):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -77,7 +79,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
         except Error:
             raise SystemExit("No se pudo abrir Microsoft Edge.")
         try:
-            contexto = navegador.new_context(accept_downloads=False)
+            contexto = navegador.new_context(accept_downloads=True)
             pagina = contexto.new_page()
             try:
                 ingresar(pagina)
@@ -91,15 +93,62 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
                     store = Store(Path(os.environ.get("INFRACCIONES_DB", "var/operacion.sqlite")))
                     try:
                         from .consulta import validar_seleccion
-                        store.guardar_validacion_portal(
-                            caso, multas, validar_seleccion(caso, multas))
+                        conciliacion = validar_seleccion(caso, multas)
+                        store.guardar_validacion_portal(caso, multas, conciliacion)
                     finally:
                         store.cerrar()
                     print(f"Consulta completa. Actas: {len(multas)}. Informe: {ruta}", flush=True)
                     if preparar_acta:
                         from .descargo import preparar
-                        estado = preparar(pagina, caso, multas, archivos)
+                        from .evidencia import carpeta, registrar
+                        evidencia = carpeta(
+                            Path(os.environ.get("INFRACCIONES_EVIDENCE_DIR", "var/evidencia")),
+                            caso.id_caso, caso.actas[0])
+                        registrar(evidencia, "01_consulta_listado", conciliacion,
+                                  caso.actas[0], captura=pagina)
+                        evidenciar = lambda etapa, resultado, page: registrar(
+                            evidencia, etapa, resultado, caso.actas[0], captura=page)
+                        estado = preparar(pagina, caso, multas, archivos, evidenciar)
                         print(estado, flush=True)
+                        if enviar:
+                            from .descargo import (adjuntar_archivos, iniciar_confirmacion,
+                                                   aceptar_segunda_confirmacion,
+                                                   comprobar_resultado)
+                            from .domain import Estado
+                            from .store import Store
+                            adjuntar_archivos(pagina, caso, archivos)
+                            registrar(evidencia, "04_adjuntos_cargados", "VERIFICADOS",
+                                      caso.actas[0], archivos, pagina)
+                            store = Store(Path(os.environ.get(
+                                "INFRACCIONES_DB", "var/operacion.sqlite")))
+                            reservado = store.reservar(caso)
+                            if not reservado:
+                                store.cerrar()
+                                raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
+                            store.marcar(caso, {caso.actas[0]: Estado.ENVIANDO})
+                            try:
+                                pendiente = iniciar_confirmacion(pagina)
+                                registrar(evidencia, "05_confirmacion_pendiente",
+                                          "SEGUNDA_BARRERA_ABIERTA", caso.actas[0], archivos)
+                                if confirmar_final:
+                                    aceptar_segunda_confirmacion(pagina, pendiente)
+                                    resultado = comprobar_resultado(pagina, caso)
+                                    registrar(evidencia, "06_resultado_portal", resultado,
+                                              caso.actas[0], archivos, pagina)
+                                    store.marcar(caso, {caso.actas[0]:
+                                        Estado.PRESENTADO if resultado == "PRESENTADO"
+                                        else Estado.REVISAR})
+                                    print(resultado, flush=True)
+                                else:
+                                    print("SEGUNDA_CONFIRMACION_PENDIENTE: quedó abierta en Edge; "
+                                          "no se aceptó automáticamente.", flush=True)
+                            except Exception:
+                                store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
+                                registrar(evidencia, "06_error_flujo", "REVISAR",
+                                          caso.actas[0], archivos)
+                                raise
+                            finally:
+                                store.cerrar()
                     else:
                         contexto.new_page().goto(ruta.resolve().as_uri())
                 else:
@@ -107,9 +156,6 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=()):
             except (Error, ValueError):
                 print("Flujo detenido. Revisá la selección en Edge antes de repetir.", flush=True)
             while navegador.is_connected() and contexto.pages:
-                try:
-                    contexto.pages[0].wait_for_timeout(500)
-                except Error:
-                    break
+                sleep(0.5)
         finally:
             navegador.close()

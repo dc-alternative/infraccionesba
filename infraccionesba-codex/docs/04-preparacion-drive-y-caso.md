@@ -46,11 +46,23 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 10. Ejecutar la primera confirmación y detenerse en la segunda pantalla. Leer y verificar allí la información y advertencia. La segunda aceptación es una transición aparte y nunca debe dispararse como un clic consecutivo ciego.
 11. Tras la segunda confirmación, esperar y comprobar el estado/acuse de descargo cargado. Guardar evidencia y comprobante. Si el estado es ambiguo o hay timeout, detenerse y reconciliar, sin repetir el envío.
 
-La lógica actual aún no implementa el ciclo de carga y las dos confirmaciones reales. Esta secuencia es el requisito de aceptación para esa implementación, no una afirmación de que ya esté automatizada.
+El recorrido de Edge implementa la selección, apertura del formulario, carga múltiple verificada y las dos barreras. `--enviar` abre la segunda confirmación sin aceptarla. `--confirmar-final` es un modificador explícito que permite aceptarla. El flujo reserva el acta antes de enviar y deja `REVISAR` si no puede verificar el resultado. Estos pasos tienen pruebas unitarias con páginas simuladas, pero todavía no se han probado de extremo a extremo con el portal.
+
+Para una ejecución local supervisada, el comando se amplía por etapas:
+
+```powershell
+python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar
+python -m infraccionesba portal --excel var/caso/casos.xlsx --caso CASO-INTERNO --iniciar-sesion --preparar --enviar
+```
+
+El segundo comando carga y verifica los tres archivos y deja la confirmación
+final abierta en Edge. `--confirmar-final` habilita que el programa acepte esa
+última barrera. No usarlo hasta comprobar en Edge que el acta y los adjuntos
+corresponden al encargo aprobado.
 
 ## Manifiesto mínimo de evidencia
 
-El manifiesto debe registrar solo lo necesario para auditar el procesamiento: ID interno de caso, acta, versión/huella de la fila aprobada, fecha UTC, fase, resultado, IDs de Drive de origen, hashes de originales y archivos preparados, nombres internos de evidencia, tipo de comprobante y códigos de error. Las capturas deben tener orden numerado. No guardar credenciales, cookies, número de trámite ni DNI en logs o nombres. El diseño de evidencia y la captura automática por fase aún están pendientes de implementación.
+La implementación guarda capturas ordenadas y un manifiesto con acta, fecha UTC, fase, resultado y hashes de los archivos preparados. No guarda credenciales, número de trámite ni DNI. Falta incorporar la huella de la fila aprobada, referencias de Drive y la descarga/validación del comprobante PDF del portal.
 
 ## Validación pendiente antes de usar el caso real
 
@@ -59,8 +71,8 @@ El manifiesto debe registrar solo lo necesario para auditar el procesamiento: ID
 - Obtener el Excel de entrada con estructura acordada y una sola fila de prueba, sin alterar los originales.
 - Confirmar cuáles archivos son descargo, DNI y cédula, que estén completos/legibles y que su uso y conversión estén aprobados. No se encontró PDF de descargo en la carpeta revisada.
 - Confirmar que el conteo de causas esperado para el dominio representa el listado exacto que expone el portal, y que la deuda objetivo coincide con la suma de las actas autorizadas. El lector y el validador de consulta revisan estos dos datos cuando se completan. Después de una consulta real, el resultado se guarda sin credenciales en SQLite y el panel muestra esperado, observado y el motivo de revisión.
-- Implementar descarga de adjuntos por ID de Drive, validaciones de archivos, captura/almacenamiento de evidencia y exportación de resultados.
+- Implementar descarga de adjuntos por ID de Drive y exportación de resultados.
 - Verificar límites de tamaño y formato aceptado por el portal. La observación anterior encontró requisito de imagen JPEG legible con nombre, firma y DNI, pero no confirmó el flujo de adjuntar ni sus límites.
-- Completar ensayo con datos ficticios y mock. Después, usar un caso real solo en un piloto supervisado, con revisión antes de cualquier envío.
+- Completar ensayo de navegador con datos ficticios y mock. Después, usar un caso real solo en un piloto supervisado, con revisión antes de cualquier envío.
 
 Esta preparación no acredita suficiencia jurídica de los documentos ni autorización de presentación. La revisión del contenido y la decisión de continuar corresponden al responsable autorizado.

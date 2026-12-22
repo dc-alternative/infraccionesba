@@ -1,5 +1,6 @@
-"""Preparación de una única acta sin presentar."""
+"""Selección, carga y confirmación protegida de una única acta."""
 import re
+import unicodedata
 from urllib.parse import urlsplit
 
 
@@ -55,7 +56,7 @@ def comprobar_apartado(pagina, caso, multas):
     return "REVISAR_SELECCION"
 
 
-def preparar(pagina, caso, multas, archivos=()):
+def preparar(pagina, caso, multas, archivos=(), evidenciar=None):
     if (not caso.causas_esperadas_portal or not caso.deuda_objetivo
             or not caso.cantidad_causas_objetivo or len(caso.adjuntos) != 3):
         raise ValueError("DATOS_PRODUCCION_INCOMPLETOS")
@@ -71,11 +72,26 @@ def preparar(pagina, caso, multas, archivos=()):
     agregar(pagina, caso, multas)
     verificar(pagina)
     pestana(pagina, 1).click(timeout=5000)
-    return comprobar_apartado(pagina, caso, multas)
+    resultado = comprobar_apartado(pagina, caso, multas)
+    if resultado == "REVISAR_ADVERTENCIA":
+        raise ValueError("ADVERTENCIA_PORTAL_REQUIERE_REVISION")
+    if evidenciar:
+        evidenciar("02_acta_seleccionada", resultado, pagina)
+    panel = pagina.locator(".tab-pane.active:visible")
+    boton = panel.locator("button:visible").filter(
+        has_text=re.compile(r"^\s*Ingresar descargo\s*$", re.I))
+    if boton.count() != 1 or not boton.is_enabled():
+        raise ValueError("INGRESAR_DESCARGO_NO_DISPONIBLE")
+    boton.click(timeout=5000)
+    controles = pagina.locator('input[type="file"]')
+    controles.first.wait_for(state="attached", timeout=5000)
+    if evidenciar:
+        evidenciar("03_descargo_abierto", "FORMULARIO_ABIERTO", pagina)
+    return "FORMULARIO_DESCARGO_ABIERTO"
 
 
 def cargar_en_control(control, archivos, verificar_carga):
-    """Adaptador pendiente de conectar al formulario verificado tras la advertencia."""
+    """Adjunta el paquete completo a un control múltiple y verifica sus nombres."""
     verificar(control.page)
     if not callable(verificar_carga):
         raise ValueError("FALTA_VERIFICACION")
@@ -97,3 +113,89 @@ def cargar_en_control(control, archivos, verificar_carga):
     control.set_input_files([a.ruta.resolve() for a in archivos])
     if verificar_carga(archivos) is not True:
         raise ValueError("CARGA_NO_VERIFICADA")
+
+
+def adjuntar_archivos(pagina, caso, archivos):
+    verificar(pagina)
+    if len(archivos) != 3 or len(caso.adjuntos) != 3:
+        raise ValueError("PAQUETE_DEBE_TENER_TRES_DOCUMENTOS")
+    controles = pagina.locator('input[type="file"]')
+    if controles.count() != 1:
+        raise ValueError("CONTROL_ADJUNTOS_AMBIGUO")
+    control = controles.first
+
+    def verificar_nombres(elegidos):
+        nombres = control.evaluate("el => Array.from(el.files || []).map(f => f.name)")
+        esperados = [archivo.ruta.name for archivo in elegidos]
+        if nombres != esperados:
+            return False
+        texto = pagina.locator("body").inner_text()
+        return all(nombre in texto for nombre in esperados)
+
+    cargar_en_control(control, archivos, verificar_nombres)
+
+
+def iniciar_confirmacion(pagina):
+    """Pulsa una vez el botón de envío y retiene la segunda barrera."""
+    verificar(pagina)
+    botones = pagina.get_by_role("button", name=re.compile(r"^\s*Enviar descargo\s*$", re.I))
+    if botones.count() != 1 or not botones.is_enabled():
+        raise ValueError("BOTON_ENVIO_NO_DISPONIBLE")
+    pendientes = []
+
+    def retener(dialogo):
+        pendientes.append(dialogo)
+
+    pagina.on("dialog", retener)
+    botones.click(no_wait_after=True)
+    if pendientes:
+        dialogo = pendientes[0]
+        if dialogo.type != "confirm":
+            raise ValueError("SEGUNDA_BARRERA_NO_ES_CONFIRMACION")
+        return {"tipo": "dialog", "objeto": dialogo, "handler": retener,
+                "mensaje": dialogo.message}
+    modal = pagina.locator(".modal:visible")
+    try:
+        modal.wait_for(state="visible", timeout=2000)
+    except Exception:
+        raise ValueError("SEGUNDA_CONFIRMACION_NO_DETECTADA") from None
+    if modal.count() == 1:
+        mensaje = modal.inner_text()
+        if not re.search(r"descargo|enviar|presentar", mensaje, re.I):
+            raise ValueError("TEXTO_CONFIRMACION_INESPERADO")
+        return {"tipo": "modal", "objeto": modal, "mensaje": mensaje}
+    raise ValueError("SEGUNDA_CONFIRMACION_NO_DETECTADA")
+
+
+def aceptar_segunda_confirmacion(pagina, pendiente):
+    """Acepta solo la confirmación de descargo que quedó retenida."""
+    verificar(pagina)
+    if pendiente["tipo"] == "dialog":
+        dialogo = pendiente["objeto"]
+        mensaje = unicodedata.normalize("NFKD", pendiente["mensaje"]).casefold()
+        if not any(palabra in mensaje for palabra in ("descargo", "enviar", "presentar")):
+            raise ValueError("TEXTO_CONFIRMACION_INESPERADO")
+        dialogo.accept()
+        pagina.remove_listener("dialog", pendiente["handler"])
+        return
+    modal = pendiente["objeto"]
+    botones = modal.get_by_role(
+        "button", name=re.compile(r"^\s*(Aceptar|Confirmar)\s*$", re.I))
+    if botones.count() != 1 or not botones.is_enabled():
+        raise ValueError("BOTON_SEGUNDA_CONFIRMACION_NO_DISPONIBLE")
+    botones.click()
+
+
+def comprobar_resultado(pagina, caso, timeout_ms=12000):
+    """Nunca declara presentado si el portal no muestra acta y acuse compatibles."""
+    verificar(pagina)
+    pagina.wait_for_timeout(timeout_ms)
+    filas = pagina.locator(".inf-head:visible").filter(
+        has=pagina.get_by_text(caso.actas[0], exact=True))
+    if filas.count() != 1:
+        return "REVISAR_RESULTADO_NO_VERIFICADO"
+    texto_fila = filas.inner_text().casefold()
+    acuse = re.search(
+        r"(?:descargo|presentaci[oó]n).{0,100}(?:presentado|cargado|registrado|enviado)",
+        texto_fila, re.S)
+    return "PRESENTADO" if acuse else "REVISAR_RESULTADO_NO_VERIFICADO"
