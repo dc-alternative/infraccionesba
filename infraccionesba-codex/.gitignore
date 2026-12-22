@@ -5,6 +5,7 @@ __pycache__/
 .env
 var/
 secrets/
+dist/
 *.sqlite*
 .pytest_cache/
 *.xlsx
