@@ -1,10 +1,13 @@
 """Evidencia privada y sin datos de acceso para el flujo de descargo."""
 from datetime import datetime, timezone
+import base64
+import html
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+from uuid import uuid4
 
 
 def carpeta(base, caso_id, acta):
@@ -13,10 +16,14 @@ def carpeta(base, caso_id, acta):
     ruta.mkdir(parents=True, exist_ok=True)
     if ruta.is_symlink():
         raise ValueError("CARPETA_EVIDENCIA_INVALIDA")
+    try:
+        os.chmod(ruta, 0o700)
+    except OSError:
+        pass
     return ruta
 
 
-def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
+def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None, pdf_respaldo=None):
     ruta = Path(ruta)
     if not re.fullmatch(r"[a-z0-9_-]{2,48}", etapa):
         raise ValueError("ETAPA_EVIDENCIA_INVALIDA")
@@ -47,6 +54,7 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
         "documentos_sha256": [a.sha256 for a in archivos],
         "documentos": [{"rol": a.rol, "archivo": a.ruta.name, "sha256": a.sha256}
                        for a in archivos],
+        "pdf_respaldo": pdf_respaldo,
     })
     temporal = manifiesto.with_suffix(".tmp")
     temporal.write_text(json.dumps({"version": 1, "eventos": eventos},
@@ -59,3 +67,72 @@ def registrar(ruta, etapa, resultado, acta, archivos=(), captura=None):
     except OSError:
         pass
     return manifiesto
+
+
+def generar_pdf_respaldo(browser_type, pagina, caso, resultado, ruta, canal="chrome"):
+    """Crea un PDF privado de la página verificada, marcado como respaldo interno."""
+    if resultado != "PRESENTADO":
+        raise ValueError("PDF_REQUIERE_RESULTADO_VERIFICADO")
+    ruta = Path(ruta)
+    ruta.mkdir(parents=True, exist_ok=True)
+    destino = ruta / "respaldo-portal.pdf"
+    if destino.is_symlink():
+        raise ValueError("PDF_DESTINO_INVALIDO")
+    try:
+        captura = pagina.screenshot(type="png", full_page=True, timeout=15000)
+    except Exception as exc:
+        raise ValueError("PDF_CAPTURA_PORTAL_NO_DISPONIBLE") from exc
+    if not isinstance(captura, bytes) or not captura.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("PDF_CAPTURA_PORTAL_INVALIDA")
+    imagen = base64.b64encode(captura).decode("ascii")
+    fecha = datetime.now(timezone.utc).isoformat()
+    documento = f"""<!doctype html><html lang="es"><meta charset="utf-8">
+<title>Respaldo interno de verificación del portal</title>
+<style>@page{{size:A4;margin:14mm}}body{{font:12px Arial,sans-serif;color:#18343c}}
+h1{{font-size:19px;margin:0 0 8px}}.notice{{border:1px solid #9b6b00;padding:8px;margin:12px 0}}
+dl{{display:grid;grid-template-columns:130px 1fr;gap:6px;margin:12px 0}}
+dt{{font-weight:bold}}dd{{margin:0;overflow-wrap:anywhere}}img{{display:block;width:100%;height:auto;
+max-height:235mm;object-fit:contain}}small{{color:#52666c}}</style>
+<h1>Respaldo interno de verificación del portal</h1>
+<div class="notice"><strong>No es un comprobante oficial de recepción.</strong>
+Es una copia de la pantalla observada después de verificar el estado.</div>
+<dl><dt>Acta</dt><dd>{html.escape(caso.actas[0])}</dd>
+<dt>Dominio</dt><dd>{html.escape(caso.patente)}</dd>
+<dt>Resultado observado</dt><dd>{html.escape(resultado)}</dd>
+<dt>Fecha UTC</dt><dd>{html.escape(fecha)}</dd></dl>
+<img alt="Captura de la página del portal" src="data:image/png;base64,{imagen}">
+<p><small>Archivo generado localmente. El contenido refleja la pantalla capturada y no sustituye el acuse oficial si el portal lo emite.</small></p>
+</html>"""
+    browser = None
+    temporal = ruta / f".respaldo-portal-{uuid4().hex}.tmp"
+    try:
+        browser = browser_type.launch(channel=canal, headless=True)
+        page = browser.new_page()
+        page.set_content(documento, wait_until="load")
+        datos = page.pdf(format="A4", print_background=True,
+                         prefer_css_page_size=True)
+        if (not isinstance(datos, bytes) or not datos.startswith(b"%PDF-")
+                or b"%%EOF" not in datos[-2048:] or len(datos) > 20_000_000):
+            raise ValueError("PDF_RESPALDO_INVALIDO")
+        temporal.write_bytes(datos)
+        os.replace(temporal, destino)
+        try:
+            os.chmod(destino, 0o600)
+        except OSError:
+            pass
+        return {"archivo": destino.name, "sha256": hashlib.sha256(datos).hexdigest(),
+                "bytes": len(datos), "fecha_utc": fecha}
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("PDF_GENERACION_FALLIDA") from exc
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+        try:
+            temporal.unlink(missing_ok=True)
+        except OSError:
+            pass

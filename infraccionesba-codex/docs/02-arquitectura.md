@@ -17,7 +17,7 @@ Un contenedor Linux en servidor propio en Chile, un worker inicialmente serial, 
 - Worker: coordina validaciones, portal, reconciliación, evidencia y resultados.
 - Portal: Playwright con navegador nuevo/contexto independiente por cliente, timeouts explícitos, selectores semánticos verificados, sin guardar sesión ni datos en logs.
 - Persistencia: SQLite con transacciones y clave única por acta (y jurisdicción en futuras versiones); registrar intentos; el caso puede contener varias actas.
-- Evidencia: PDF de impresión generado por Chromium; confirmar que muestra actas y estado. Si hay comprobante oficial, guardarlo por separado. Evitar usar nombre, DNI o trámite en nombres de archivo.
+- Evidencia: tras verificar el estado presentado, Chromium genera un PDF A4 local con la captura completa y los datos operativos mínimos. El PDF se marca como respaldo interno, se valida con SHA-256 y se ofrece desde el panel autenticado. Si el portal genera un acuse oficial, se guarda por separado después de confirmar su mecanismo en la E2E. Evitar usar nombre, DNI o número de trámite en los nombres de archivo.
 - Drive: cuenta de servicio o OAuth con mínimo acceso a carpeta autorizada. Guardar secretos fuera de imagen/Git. Definir política de retención, acceso del gestor y tratamiento de documentos personales antes de producción.
 - Observabilidad: conteos de estados, latencias, errores por código y ID interno; no guardar secretos ni PII en logs.
 

@@ -53,8 +53,10 @@ de avance o resultado oculta el diagnóstico antiguo.
   Selección, carga múltiple, dos confirmaciones, protección contra reenvío y
   captura local tienen pruebas simuladas, pero todavía no se presentó un
   descargo desde la aplicación.
-- Verificación de acuse y descarga del comprobante PDF. El flujo queda en
-  `REVISAR` si no encuentra una confirmación inequívoca.
+- Generación local del PDF de respaldo, validación de contenido/huella, acceso
+  autenticado desde el panel y tratamiento de fallo posterior a presentación
+  tienen pruebas simuladas. La verificación de un acuse PDF oficial sigue
+  pendiente porque el portal no ha mostrado ni confirmado ese mecanismo.
 - Sesión y consulta de listado RENAPER se validaron con un caso real en modo
   solo lectura. Pantalla de Domicilio Vial Electrónico, formatos/límites de
   carga, señales de carga y cambios de DOM del descargo siguen pendientes.

@@ -1,5 +1,6 @@
 """Panel local de seguimiento sobre los estados persistidos."""
 import html
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -228,6 +229,13 @@ def casos_seguimiento():
     for caso in casos:
         for acta in caso["actas"]:
             acta["diagnostico"] = diagnostico_acta(caso["id_caso"], acta["acta"])
+            acta["respaldo_pdf"] = respaldo_pdf_acta(caso["id_caso"], acta["acta"])
+        presentadas = [a for a in caso["actas"] if a["estado"] == "PRESENTADO"]
+        if presentadas:
+            caso["fases"][3]["estado"] = (
+                "REGISTRADA" if all(a["respaldo_pdf"] and
+                                    a["respaldo_pdf"]["estado"] == "GENERADO"
+                                    for a in presentadas) else "EVIDENCIA_PENDIENTE")
     return casos
 
 
@@ -259,6 +267,37 @@ def diagnostico_acta(caso_id, acta):
             "fecha": str(evento.get("fecha_utc", ""))}
 
 
+def respaldo_pdf_acta(caso_id, acta):
+    """Verifica el archivo y la huella del respaldo privado ligado al acta."""
+    referencia = hashlib.sha256(f"{caso_id}\0{acta}".encode("utf8")).hexdigest()[:20]
+    carpeta = EVIDENCE_DIR / referencia
+    manifiesto = carpeta / "manifiesto.json"
+    if carpeta.is_symlink() or manifiesto.is_symlink() or not manifiesto.is_file():
+        return None
+    try:
+        eventos = json.loads(manifiesto.read_text(encoding="utf8")).get("eventos", [])
+    except (OSError, ValueError, TypeError):
+        return None
+    evento = next((e for e in reversed(eventos)
+                   if e.get("etapa") == "08_pdf_respaldo" and e.get("acta") == acta), None)
+    if not evento:
+        return None
+    meta = evento.get("pdf_respaldo") or {}
+    nombre = meta.get("archivo")
+    archivo = carpeta / "respaldo-portal.pdf"
+    try:
+        valido = (nombre == archivo.name and not archivo.is_symlink() and archivo.is_file()
+                  and archivo.stat().st_size == meta.get("bytes")
+                  and hashlib.sha256(archivo.read_bytes()).hexdigest() == meta.get("sha256"))
+    except (OSError, TypeError):
+        valido = False
+    if valido:
+        return {"estado": "GENERADO", "archivo":
+                f"/api/evidencia/{referencia}/respaldo-portal.pdf",
+                "fecha": str(meta.get("fecha_utc", ""))}
+    return {"estado": "PENDIENTE", "motivo": str(evento.get("resultado", "PDF pendiente"))}
+
+
 def formato_importe(valor):
     try:
         numero = Decimal(valor)
@@ -284,7 +323,7 @@ def api_detalle_caso(caso_id: str):
 def api_evidencia(referencia: str, nombre: str):
     import re
     if not re.fullmatch(r"[a-f0-9]{20}", referencia) or not re.fullmatch(
-            r"99_diagnostico\.png", nombre):
+            r"(?:99_diagnostico\.png|respaldo-portal\.pdf)", nombre):
         raise HTTPException(status_code=404, detail="Evidencia no encontrada")
     carpeta = EVIDENCE_DIR / referencia
     archivo = carpeta / nombre
@@ -292,9 +331,20 @@ def api_evidencia(referencia: str, nombre: str):
         if (carpeta.is_symlink() or archivo.is_symlink() or not archivo.is_file()
                 or archivo.resolve().parent != carpeta.resolve()):
             raise HTTPException(status_code=404, detail="Evidencia no encontrada")
-    except OSError:
+        if nombre.endswith(".pdf"):
+            datos = json.loads((carpeta / "manifiesto.json").read_text(encoding="utf8"))
+            eventos = datos.get("eventos", [])
+            evento = next((e for e in reversed(eventos)
+                           if e.get("etapa") == "08_pdf_respaldo"), None)
+            meta = (evento or {}).get("pdf_respaldo") or {}
+            if (meta.get("archivo") != nombre or meta.get("bytes") != archivo.stat().st_size
+                    or meta.get("sha256") != hashlib.sha256(
+                        archivo.read_bytes()).hexdigest()):
+                raise HTTPException(status_code=404, detail="Evidencia no encontrada")
+    except (OSError, ValueError, TypeError):
         raise HTTPException(status_code=404, detail="Evidencia no encontrada") from None
-    return FileResponse(archivo, media_type="image/png", filename=nombre)
+    tipo = "application/pdf" if nombre.endswith(".pdf") else "image/png"
+    return FileResponse(archivo, media_type=tipo, filename=nombre)
 
 
 @app.post("/api/cola/importar", dependencies=[Depends(autenticar)])
@@ -325,6 +375,7 @@ def inicio():
     casos = casos_seguimiento()
     label = {
         "PRESENTADO": "Presentado", "REVISAR": "Revisar", "BLOQUEADO": "Bloqueado",
+        "REGISTRADA": "PDF disponible", "EVIDENCIA_PENDIENTE": "PDF pendiente",
         "PENDIENTE": "En cola", "PROCESANDO": "Procesando", "ENVIANDO": "En portal",
         "VALIDADO": "Validado", "NO_INICIADO": "No iniciado",
         "PENDIENTE_INTEGRACION": "Pendiente", "NO_REGISTRADA": "Sin comprobante",
@@ -336,7 +387,8 @@ def inicio():
         "REVISAR_ESTADOS_PARCIALES": "attention", "BLOQUEADO": "blocked",
         "PROCESANDO": "running", "ENVIANDO": "running", "PENDIENTE": "waiting",
         "PENDIENTE_INTEGRACION": "waiting", "NO_INICIADO": "waiting",
-        "NO_REGISTRADA": "waiting", "SIN_REGISTRO": "quiet", "PREVALIDADO": "ok",
+        "NO_REGISTRADA": "waiting", "EVIDENCIA_PENDIENTE": "attention",
+        "REGISTRADA": "ok", "SIN_REGISTRO": "quiet", "PREVALIDADO": "ok",
     }
 
     def chip(state):
@@ -345,12 +397,18 @@ def inicio():
                 f'{html.escape(label.get(state, state.replace("_", " ").title()))}</span>')
 
     def case_card(caso):
+        estado_evidencia = next((fase["estado"] for fase in caso["fases"]
+                                 if fase["nombre"] == "Evidencia"), "NO_REGISTRADA")
         fase_desc = {
             "Excel y validación": "Fila y actas de este encargo",
             "Adjuntos": f'{caso.get("adjuntos_count", 0)} referencias esperadas · '
                         "descarga aún pendiente",
             "Portal": "Último estado persistido por acta",
-            "Evidencia": "Comprobante aún no registrado",
+            "Evidencia": ("PDF de respaldo privado disponible"
+                          if estado_evidencia == "REGISTRADA" else
+                          "PDF pendiente tras presentación verificada"
+                          if estado_evidencia == "EVIDENCIA_PENDIENTE" else
+                          "Sin respaldo PDF registrado"),
         }
         phases = "".join(f"""<li class="phase {tone.get(fase['estado'], 'quiet')}">
 <span class="phase-number">{i:02}</span><div class="phase-label"><strong>{html.escape(fase['nombre'])}</strong>
@@ -378,6 +436,14 @@ def inicio():
                     '<section class="reason" aria-label="Motivo de detención">'
                     f'<strong>No procesado</strong><p>{html.escape(diagnostico["motivo"])}</p>'
                     f'{link}</section>')
+            pdf = acta.get("respaldo_pdf")
+            pdf_html = ""
+            if pdf and pdf.get("estado") == "GENERADO":
+                pdf_html = (f'<p class="reason"><a href="{html.escape(pdf["archivo"], quote=True)}">'
+                            'Descargar PDF de respaldo</a></p>')
+            elif pdf and pdf.get("estado") == "PENDIENTE":
+                pdf_html = (f'<p class="reason">Presentación verificada. PDF pendiente · '
+                            f'{html.escape(pdf.get("motivo", ""))}</p>')
             actas.append(f"""<article class="acta-card"><div class="acta-title">
 <div><span class="eyebrow">ACTA OBJETIVO {i:02}</span><h4>{html.escape(acta['acta'])}</h4></div>
 {chip(acta['estado'])}</div><div class="acta-badges"><span>Cola {chip(acta['estado_cola'])}</span>
@@ -385,6 +451,7 @@ def inicio():
 <ol class="timeline">{events}</ol>
 {f'<p class="reason">{html.escape(acta["codigo"])}</p>' if acta['codigo'] and acta['codigo'] != 'VALIDADO' else ''}
 {diagnostico_html}
+{pdf_html}
 </article>""")
         search = html.escape((caso["id_caso"] + " " + caso["dominio"] + " " +
                               " ".join(a["acta"] for a in caso["actas"])).lower(), quote=True)

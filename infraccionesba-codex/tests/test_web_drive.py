@@ -51,6 +51,29 @@ class WebTest(unittest.TestCase):
                                          "resultado":"PRESENTADO"})
                 (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
                 self.assertIsNone(web.diagnostico_acta("C1", "A1"))
+                pdf = b"%PDF-1.7\nprivate backup\n%%EOF\n"
+                pdf_path = folder / "respaldo-portal.pdf"
+                pdf_path.write_bytes(pdf)
+                datos["eventos"].append({"etapa":"08_pdf_respaldo", "acta":"A1",
+                    "resultado":"PDF_RESPALDO_GENERADO", "pdf_respaldo":{
+                    "archivo":"respaldo-portal.pdf", "bytes":len(pdf),
+                    "sha256":hashlib.sha256(pdf).hexdigest(),
+                    "fecha_utc":"2026-12-22T10:05:00+00:00"}})
+                (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
+                respaldo = web.respaldo_pdf_acta("C1", "A1")
+                self.assertEqual(respaldo["estado"], "GENERADO")
+                with patch.dict(os.environ, {"WEB_USER":"qa", "WEB_PASSWORD":"secret-long"}), \
+                     patch.object(web, "EVIDENCE_DIR", base), TestClient(web.app) as client:
+                    response = client.get(respaldo["archivo"], auth=("qa", "secret-long"))
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.headers["content-type"], "application/pdf")
+                    self.assertEqual(response.content, pdf)
+                    self.assertEqual(client.get(respaldo["archivo"]).status_code, 401)
+                    pdf_path.write_bytes(b"changed")
+                    self.assertEqual(web.respaldo_pdf_acta("C1", "A1")["estado"],
+                                     "PENDIENTE")
+                    self.assertEqual(client.get(respaldo["archivo"],
+                                                auth=("qa", "secret-long")).status_code, 404)
 
     def test_group_tracks_each_case_and_each_target_acta(self):
         jobs=[
@@ -77,8 +100,13 @@ class WebTest(unittest.TestCase):
         caso={"id_caso":"C1","dominio":"AA000AA","estado":"PENDIENTE",
               "cantidad_actas":1,"actas":[{"acta":"A1","estado_cola":"PENDIENTE",
               "estado_portal":"NO_INICIADO","estado":"PENDIENTE","codigo":"VALIDADO",
-              "historial":[]}],
-              "fases":[{"nombre":"Adjuntos","estado":"PENDIENTE_INTEGRACION"}],
+              "historial":[],"diagnostico":None,
+              "respaldo_pdf":{"estado":"GENERADO",
+              "archivo":"/api/evidencia/0123456789abcdef0123/respaldo-portal.pdf"}}],
+              "fases":[{"nombre":"Excel y validación","estado":"VALIDADO"},
+                       {"nombre":"Adjuntos","estado":"PENDIENTE_INTEGRACION"},
+                       {"nombre":"Portal","estado":"PRESENTADO"},
+                       {"nombre":"Evidencia","estado":"REGISTRADA"}],
               "fuentes_drive":1,"actualizado":"2026-12-21 11:00"}
         with patch.dict(os.environ,{"WEB_USER":"qa","WEB_PASSWORD":"secret-long",
                                    "INFRACCIONES_DEMO":"1"}), \
@@ -93,7 +121,9 @@ class WebTest(unittest.TestCase):
             self.assertIn("Seguimiento de casos",page)
             self.assertIn("DEMO LOCAL",page)
             self.assertIn("Adjuntos",page)
+            self.assertIn("PDF disponible",page)
             self.assertIn("A1",page)
+            self.assertIn("Descargar PDF de respaldo",page)
             self.assertIn("No envía descargos ni confirma acciones en el portal",page)
 
     def test_portal_reconciliation_is_saved_and_shown_on_case(self):

@@ -202,6 +202,7 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                     store.cerrar()
                                     raise ValueError("ACTA_YA_REGISTRADA_NO_REENVIAR")
                                 store.marcar(caso, {caso.actas[0]: Estado.ENVIANDO})
+                                resultado_verificado = False
                                 try:
                                     fase = "PRIMERA_CONFIRMACION"
                                     pendiente = iniciar_confirmacion(pagina)
@@ -216,17 +217,70 @@ def abrir(caso=None, iniciar=False, preparar_acta=False, archivos=(), *,
                                     aceptar_segunda_confirmacion(pagina, pendiente)
                                     fase = "VERIFICAR_RESULTADO"
                                     resultado = comprobar_resultado(pagina, caso)
+                                    if resultado == "PRESENTADO":
+                                        store.marcar(caso, {caso.actas[0]: Estado.PRESENTADO})
+                                        resultado_verificado = True
                                     registrar(evidencia, "07_resultado_portal", resultado,
                                               caso.actas[0], archivos, pagina)
-                                    store.marcar(caso, {caso.actas[0]:
-                                        Estado.PRESENTADO if resultado == "PRESENTADO"
-                                        else Estado.REVISAR})
-                                    print(resultado, flush=True)
-                                except Exception:
-                                    store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
-                                    registrar(evidencia, "07_error_flujo", "REVISAR",
-                                              caso.actas[0], archivos)
-                                    raise
+                                    if resultado == "PRESENTADO":
+                                        try:
+                                            from .evidencia import generar_pdf_respaldo
+                                            respaldo = generar_pdf_respaldo(
+                                                motor.chromium, pagina, caso, resultado,
+                                                evidencia, canal)
+                                            registrar(evidencia, "08_pdf_respaldo",
+                                                      "PDF_RESPALDO_GENERADO", caso.actas[0],
+                                                      archivos, pdf_respaldo=respaldo)
+                                            print("PRESENTADO | PDF_RESPALDO_GENERADO | "
+                                                  f"{evidencia / respaldo['archivo']}",
+                                                  flush=True)
+                                        except Exception as pdf_error:
+                                            codigo_pdf = (str(pdf_error)
+                                                if isinstance(pdf_error, ValueError)
+                                                else type(pdf_error).__name__)
+                                            try:
+                                                registrar(evidencia, "08_pdf_respaldo",
+                                                          f"PDF_RESPALDO_PENDIENTE:{codigo_pdf}",
+                                                          caso.actas[0], archivos, pagina)
+                                            except Exception:
+                                                pass
+                                            print("PRESENTADO | PDF_RESPALDO_PENDIENTE | "
+                                                  f"{codigo_pdf} | no reintentar presentación",
+                                                  flush=True)
+                                    else:
+                                        store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
+                                        print(resultado, flush=True)
+                                except Exception as flujo_error:
+                                    if resultado_verificado:
+                                        try:
+                                            from .evidencia import generar_pdf_respaldo
+                                            respaldo = generar_pdf_respaldo(
+                                                motor.chromium, pagina, caso, "PRESENTADO",
+                                                evidencia, canal)
+                                            registrar(evidencia, "08_pdf_respaldo",
+                                                      "PDF_RESPALDO_GENERADO", caso.actas[0],
+                                                      archivos, pdf_respaldo=respaldo)
+                                            print("PRESENTADO | PDF_RESPALDO_GENERADO | "
+                                                  f"{evidencia / respaldo['archivo']}",
+                                                  flush=True)
+                                        except Exception as pdf_error:
+                                            codigo_pdf = (str(pdf_error)
+                                                if isinstance(pdf_error, ValueError)
+                                                else type(pdf_error).__name__)
+                                            try:
+                                                registrar(evidencia, "08_pdf_respaldo",
+                                                          f"PDF_RESPALDO_PENDIENTE:{codigo_pdf}",
+                                                          caso.actas[0], archivos, pagina)
+                                            except Exception:
+                                                pass
+                                            print("PRESENTADO | PDF_RESPALDO_PENDIENTE | "
+                                                  f"{codigo_pdf} | no reintentar presentación",
+                                                  flush=True)
+                                    else:
+                                        store.marcar(caso, {caso.actas[0]: Estado.REVISAR})
+                                        registrar(evidencia, "07_error_flujo", "REVISAR",
+                                                  caso.actas[0], archivos)
+                                        raise
                                 finally:
                                     store.cerrar()
                     else:

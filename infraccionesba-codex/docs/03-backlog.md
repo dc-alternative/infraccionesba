@@ -23,7 +23,8 @@
 - [x] Implementar selección exacta, prevalidación, carga de tres archivos en el formulario y verificaciones del control, con pruebas simuladas. Falta validar motivo, formatos, límites y comportamiento de carga en el formulario real.
 - [x] Implementar flujo supervisado con vista previa de adjuntos y dos confirmaciones ligadas al acta exacta; sin token de operador, no se reserva ni se pulsa el primer botón.
 - [x] Persistir estados por acta y bloquear reenvíos; los resultados ambiguos quedan en revisión. La reconciliación real de estados ENVIANDO sigue pendiente.
-- [ ] Generar PDF real y subirlo; persistir fase de evidencia.
+- [x] Generar PDF local de respaldo tras confirmar el estado; validar archivo/huella y mostrarlo autenticado en el panel. No se etiqueta como comprobante oficial.
+- [ ] Detectar, descargar y validar un comprobante oficial si el portal lo ofrece; el mecanismo aún no se identificó.
 - [ ] Exportar resultados por acta y recuperar actualizaciones tras conflicto de Excel.
 - [ ] Worker periódico, lock, proxy HTTPS, secrets, healthcheck y límites.
 - [ ] Añadir autenticación/roles al panel antes de exponerlo fuera de localhost.
@@ -42,8 +43,8 @@
 - CA03: acta inexistente, patente errónea o estado no elegible bloquean el caso.
 - CA04: segundo procesamiento de la misma acta no genera segunda presentación.
 - CA05: timeout posterior al clic detiene el caso; no lo reenvía.
-- CA06: confirmación del portal sin PDF deja presentación verificada y evidencia pendiente, no reenvía.
+- CA06: confirmación del portal sin PDF deja presentación verificada y evidencia pendiente, no reenvía. Cubierto con prueba simulada.
 - CA07: confirmación parcial mantiene estados individualizados y requiere revisión.
-- CA08: PDF muestra la evidencia real, se archiva en carpeta privada y se enlaza en el resultado.
+- CA08: PDF de respaldo muestra la pantalla real verificada, se archiva en carpeta privada y se enlaza en el resultado; no se confunde con el acuse oficial.
 - CA09: reinicio conserva estados; las credenciales y documentos no aparecen en logs.
 - CA10: procesar lote de 70 casos con portal mock sin duplicados y con resultados trazables.

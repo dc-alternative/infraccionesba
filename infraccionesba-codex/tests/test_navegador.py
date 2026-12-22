@@ -22,7 +22,8 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         self.multas = [SimpleNamespace(acta="01-001", dominio="AA000AA",
                                        importe=Decimal("123.45"))]
 
-    def ejecutar(self, root, answers, enviar=True, confirmar_final=False):
+    def ejecutar(self, root, answers, enviar=True, confirmar_final=False, falla_pdf=False,
+                 falla_evidencia_resultado=False):
         page = MagicMock(url="https://infraccionesba.gba.gob.ar/mi-web")
         context = MagicMock()
         context.pages = [page]
@@ -52,7 +53,10 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         adjuntos = tuple(adjuntos)
         pendiente = {"tipo": "dialog", "objeto": MagicMock(), "handler": lambda _: None,
                      "mensaje": "¿Confirma enviar el descargo?"}
-        registrar = MagicMock()
+        def registrar_falso(*args, **kwargs):
+            if falla_evidencia_resultado and args[1] == "07_resultado_portal":
+                raise OSError("DISCO_NO_DISPONIBLE")
+        registrar = MagicMock(side_effect=registrar_falso)
         with ExitStack() as stack:
             stack.enter_context(patch.dict(os.environ, {
                 "INFRACCIONES_DB": str(root / "state.sqlite"),
@@ -77,6 +81,11 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             cancelar = stack.enter_context(patch.object(descargo, "cancelar_segunda_confirmacion"))
             stack.enter_context(patch.object(descargo, "comprobar_resultado",
                                              return_value="PRESENTADO"))
+            respaldo = stack.enter_context(patch.object(
+                evidencia, "generar_pdf_respaldo",
+                side_effect=ValueError("PDF_GENERACION_FALLIDA") if falla_pdf else None,
+                return_value={"archivo":"respaldo-portal.pdf","sha256":"a"*64,
+                              "bytes":32,"fecha_utc":"2026-12-22T00:00:00+00:00"}))
             stack.enter_context(patch.object(evidencia, "registrar", registrar))
             stack.enter_context(patch("builtins.input", side_effect=answers))
             navegador.abrir(self.caso, iniciar=True, preparar_acta=True, archivos=adjuntos,
@@ -84,7 +93,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
         store = Store(root / "state.sqlite")
         estado = store.estado("01-001")
         store.cerrar()
-        return adjuntar, primera, aceptar, cancelar, estado, browser, motor
+        return adjuntar, primera, aceptar, cancelar, estado, browser, motor, respaldo, registrar
 
     def test_requisito_domicilio_pausa_y_solo_reanuda_si_listado_avanza(self):
         with patch("builtins.input", return_value=""):
@@ -110,7 +119,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_solo_enviar_carga_documentos_sin_confirmar_ni_reservar(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, browser, motor = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, browser, motor, _pdf, _register = self.ejecutar(
                 Path(temp), ["CARGAR 01-001"], enviar=True, confirmar_final=False)
             adjuntar.assert_called_once()
             primera.assert_not_called()
@@ -122,7 +131,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_envio_completo_exige_dos_frases_y_verifica_resultado(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, _, _motor, pdf, registrar = self.ejecutar(
                 Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-001"],
                 enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
@@ -130,10 +139,13 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             aceptar.assert_called_once()
             cancelar.assert_not_called()
             self.assertEqual(estado, Estado.PRESENTADO.value)
+            pdf.assert_called_once()
+            self.assertTrue(any(call.args[1] == "08_pdf_respaldo"
+                                for call in registrar.call_args_list))
 
     def test_rechazo_de_primera_frase_no_reserva_ni_pulsa(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
+            adjuntar, primera, aceptar, cancelar, estado, _, _motor, _pdf, _register = self.ejecutar(
                 Path(temp), ["CARGAR 01-001", "ENVIAR 01-002"],
                 enviar=True, confirmar_final=True)
             adjuntar.assert_called_once()
@@ -144,7 +156,7 @@ class NavegadorSupervisadoTest(unittest.TestCase):
 
     def test_rechazo_de_segunda_frase_cancela_y_marca_revision(self):
         with tempfile.TemporaryDirectory() as temp:
-            _, primera, aceptar, cancelar, estado, _, _motor = self.ejecutar(
+            _, primera, aceptar, cancelar, estado, _, _motor, _pdf, _register = self.ejecutar(
                 Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-002"],
                 enviar=True, confirmar_final=True)
             primera.assert_called_once()
@@ -152,9 +164,36 @@ class NavegadorSupervisadoTest(unittest.TestCase):
             aceptar.assert_not_called()
             self.assertEqual(estado, Estado.REVISAR.value)
 
+    def test_fallo_de_pdf_no_revierte_presentacion_ni_reintenta(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _adjuntar, primera, aceptar, cancelar, estado, _, _, pdf, registrar = self.ejecutar(
+                Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-001"],
+                enviar=True, confirmar_final=True, falla_pdf=True)
+            self.assertEqual(estado, Estado.PRESENTADO.value)
+            primera.assert_called_once()
+            aceptar.assert_called_once()
+            cancelar.assert_not_called()
+            pdf.assert_called_once()
+            self.assertTrue(any(call.args[1] == "08_pdf_respaldo"
+                                and str(call.args[2]).startswith("PDF_RESPALDO_PENDIENTE")
+                                for call in registrar.call_args_list))
+
+    def test_fallo_al_archivar_resultado_no_revierte_presentacion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _adjuntar, primera, aceptar, cancelar, estado, _, _, pdf, registrar = self.ejecutar(
+                Path(temp), ["CARGAR 01-001", "ENVIAR 01-001", "CONFIRMAR 01-001"],
+                enviar=True, confirmar_final=True, falla_evidencia_resultado=True)
+            self.assertEqual(estado, Estado.PRESENTADO.value)
+            primera.assert_called_once()
+            aceptar.assert_called_once()
+            cancelar.assert_not_called()
+            pdf.assert_called_once()
+            self.assertTrue(any(call.args[1] == "08_pdf_respaldo"
+                                for call in registrar.call_args_list))
+
     def test_rechazo_revision_previa_no_carga_ni_reserva(self):
         with tempfile.TemporaryDirectory() as temp:
-            adjuntar, primera, _aceptar, _cancelar, estado, _, _ = self.ejecutar(
+            adjuntar, primera, _aceptar, _cancelar, estado, _, _, _pdf, _register = self.ejecutar(
                 Path(temp), ["CARGAR 01-002"], enviar=True, confirmar_final=True)
             adjuntar.assert_not_called()
             primera.assert_not_called()
