@@ -139,12 +139,14 @@ comprobante, sin DNI ni cédula. El SHA-256 coincidió con el archivo original
 verificador del panel dentro del contenedor lo reconoce como GENERADO. No se
 transfirieron capturas del portal ni documentos fuente de identidad.
 
-La imagen inició saludable y `/health` respondió `200`. La suite local pasó con
-109 pruebas. Esto cubre build del recurso Motion, verificación del PDF y render
-del panel. No valida sincronización Drive, descarga de adjuntos ni presentación
-en el portal. Los cambios visuales posteriores al commit de despliegue todavía
-requieren reconstruir la imagen para que aparezcan en la página servida por
-Cachy.
+La revisión visual y la tarjeta de comprobante se incorporaron en el commit
+`4828e00`, que se publicó en `main` y se reconstruyó en Cachy. El contenedor
+quedó saludable, `/health` respondió `200`, la aplicación mostró AF536FS como
+PRESENTADO con PDF GENERADO y HTB392 como REVISAR. El botón del PDF se probó
+desde Chrome y terminó la descarga del archivo de 331 KB. La suite local pasó
+con 109 pruebas. Esto cubre build del recurso Motion, verificación del PDF,
+descarga autenticada y render del panel. No valida sincronización Drive,
+descarga de adjuntos referenciados ni presentación en el portal.
 Para verlo desde el equipo operador, usar un túnel SSH local y abrir
 `http://127.0.0.1:18080/`:
 
