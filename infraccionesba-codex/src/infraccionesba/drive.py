@@ -82,3 +82,40 @@ def descargar(servicio, file_id, carpeta, max_bytes=50_000_000):
             Path(temporal.name).unlink(missing_ok=True)
             raise
     return destino, meta
+
+
+def exportar_google_sheet(servicio, file_id, carpeta, max_bytes=50_000_000):
+    """Exports one native Google Sheet in the configured folder as an XLSX cache."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", file_id):
+        raise ValueError("DRIVE_FILE_ID_INVALIDO")
+    folder_id = os.environ.get("DRIVE_FOLDER_ID", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", folder_id):
+        raise ValueError("DRIVE_FOLDER_ID_INVALIDO")
+    meta = servicio.files().get(
+        fileId=file_id, supportsAllDrives=True,
+        fields="id,name,mimeType,modifiedTime,parents").execute()
+    if (meta.get("mimeType") != "application/vnd.google-apps.spreadsheet"
+            or folder_id not in meta.get("parents", [])):
+        raise ValueError("DRIVE_ARCHIVO_INVALIDO")
+    exportado = servicio.files().export(
+        fileId=file_id,
+        mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ).execute()
+    if not isinstance(exportado, bytes) or not exportado or len(exportado) > max_bytes:
+        raise ValueError("DRIVE_EXPORTACION_INVALIDA")
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destino = carpeta / f"{file_id}.xlsx"
+    if destino.exists() or destino.is_symlink():
+        raise FileExistsError("DESTINO_EXISTENTE")
+    with NamedTemporaryFile(dir=carpeta, delete=False) as temporal:
+        try:
+            temporal.write(exportado)
+            temporal.flush()
+            os.fsync(temporal.fileno())
+            temporal.close()
+            os.replace(temporal.name, destino)
+        except Exception:
+            Path(temporal.name).unlink(missing_ok=True)
+            raise
+    return destino, meta

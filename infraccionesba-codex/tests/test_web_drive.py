@@ -370,6 +370,35 @@ class DriveTest(unittest.TestCase):
                 self.assertEqual(meta["id"],"file-00000001")
                 self.assertEqual(list(Path(temp).iterdir()),[ruta])
 
+    def test_export_google_sheet_atomically(self):
+        payload = b"fictitious xlsx export"
+        service = MagicMock()
+        service.files().get.return_value.execute.return_value = {
+            "id": "sheet-00000001", "name": "Cases",
+            "mimeType": "application/vnd.google-apps.spreadsheet",
+            "parents": ["folder-000001"],
+        }
+        service.files().export.return_value.execute.return_value = payload
+        with patch.dict(os.environ, {"DRIVE_FOLDER_ID": "folder-000001"}):
+            with tempfile.TemporaryDirectory() as temp:
+                ruta, meta = drive.exportar_google_sheet(service, "sheet-00000001", temp)
+                self.assertEqual(ruta.read_bytes(), payload)
+                self.assertEqual(ruta.name, "sheet-00000001.xlsx")
+                self.assertEqual(meta["id"], "sheet-00000001")
+
+    def test_export_google_sheet_rejects_file_outside_configured_folder(self):
+        service = MagicMock()
+        service.files().get.return_value.execute.return_value = {
+            "id": "sheet-00000001", "name": "Cases",
+            "mimeType": "application/vnd.google-apps.spreadsheet",
+            "parents": ["other-folder-0001"],
+        }
+        with patch.dict(os.environ, {"DRIVE_FOLDER_ID": "folder-000001"}):
+            with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(
+                    ValueError, "DRIVE_ARCHIVO_INVALIDO"):
+                drive.exportar_google_sheet(service, "sheet-00000001", temp)
+        service.files().export.assert_not_called()
+
     def test_sync_is_idempotent_and_detects_change(self):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "run.sqlite"
@@ -389,6 +418,28 @@ class DriveTest(unittest.TestCase):
                 second = sincronizar(db, Path(temp) / "inbox", service)
             self.assertEqual(len(first["descargados"]), 1)
             self.assertEqual(second["sin_cambios"], 1)
+
+    def test_sync_exports_native_google_sheets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "run.sqlite"
+            listing = [{"id": "sheet-00000001", "name": "InfraccionesBA - Casos",
+                        "mimeType": "application/vnd.google-apps.spreadsheet",
+                        "md5Checksum": None, "modifiedTime": "2026-12-22"}]
+            service = MagicMock()
+
+            def export(_, file_id, folder):
+                dest = Path(folder) / f"{file_id}.xlsx"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b"exported")
+                return dest, {**listing[0], "parents": ["folder-000001"]}
+
+            with patch("infraccionesba.sincronizacion.drive.listar", return_value=listing), \
+                 patch("infraccionesba.sincronizacion.drive.exportar_google_sheet",
+                       side_effect=export) as export_sheet:
+                result = sincronizar(db, Path(temp) / "inbox", service)
+            export_sheet.assert_called_once()
+            self.assertEqual(result["encontrados"], 1)
+            self.assertEqual(len(result["descargados"]), 1)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 ## Plantilla de entrada y preparación de producción
 
-La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) usa el contrato de la hoja `Casos` e incluye causas esperadas del dominio, importe objetivo, cantidad de actas y adjuntos. Admite el esquema existente de descargo, DNI y cédula, o `adjuntos_identidad` con dos fotos combinadas de frente/dorso o cuatro fotos separadas por documento y cara. La validación de consulta compara la cantidad visible y la suma de las actas objetivo si se completan esos campos. La guía de estructura Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga de adjuntos por ID de Drive sigue pendiente. El flujo del portal está implementado, pero su carga y presentación aún requieren validación supervisada de extremo a extremo.
+La plantilla vacía [plantilla_casos.xlsx](templates/plantilla_casos.xlsx) separa los datos en dos pestañas. `Casos` contiene 9 campos operativos. `Adjuntos` lleva una fila por archivo con el ID del caso, el rol y el ID o enlace de Drive. La cantidad objetivo de actas se deriva de `actas` y el motivo se fija en `DESCARGO_GENERICO`. El importador conserva compatibilidad con el formato anterior. La validación compara causas visibles y deuda. La guía de Drive, evidencia y doble confirmación está en [Preparación de Drive y caso real](docs/04-preparacion-drive-y-caso.md). La descarga y asociación de adjuntos de Drive al flujo del portal siguen pendientes. El flujo del portal aún requiere validación supervisada de extremo a extremo.
 
 Alcance inicial en Provincia de Buenos Aires. El objetivo es procesar 70 casos diarios desde Drive.
 La versión actual permite ensayar ese volumen localmente con datos ficticios.
@@ -77,13 +77,15 @@ Falta confirmar los formatos que admite el control de carga.
 
 ## Preparar documentos desde el Excel
 
-Colocá los archivos en una carpeta privada llamada `documentos` junto al Excel.
-En la columna `adjuntos` escribí los nombres en el orden establecido para el
-paquete, con tres documentos clásicos o cinco archivos separados por cara.
-Para el formato explícito de identidad usá `adjunto_descargo` y `adjuntos_identidad`.
-En `adjuntos_identidad` cargá dos imágenes combinadas, frente y dorso, o cuatro
-imágenes en el orden DNI frente, DNI dorso, cédula frente y cédula dorso. La
-fila debe tener autorización SI, una patente y una sola acta.
+En `Casos` cargá un encargo por fila. En `Adjuntos` cargá un archivo por fila,
+repitiendo `id_caso` y eligiendo un rol. Usá `DESCARGO` más cuatro filas
+`DNI_FRENTE`, `DNI_DORSO`, `CEDULA_FRENTE` y `CEDULA_DORSO`. También se
+admiten dos fotos combinadas o el formato histórico con `DNI` y `CEDULA`.
+Pegá el ID o enlace de Drive como texto. Los archivos deben estar en la carpeta
+autorizada y mantener permisos privados. El motivo genérico se completa solo.
+La conexión automática que descarga esos IDs desde Drive todavía está pendiente.
+Para las pruebas locales existentes, `adjuntos` sigue admitiendo nombres de
+archivos en una carpeta `documentos` junto al Excel.
 La preparación local no necesita navegador, credenciales válidas ni acceso a Internet.
 
 Instalá las dependencias de Python con `python -m pip install -e .`.

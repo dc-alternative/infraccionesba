@@ -25,6 +25,10 @@ huellas y roles de los archivos. La vista por caso agrupa actas, fases y
 transiciones. `panel_demo` permite recorrer PROCESANDO, ENVIANDO y un final
 parcial de ejemplo en una SQLite aislada.
 
+El importador también prueba el contrato separado `Casos`/`Adjuntos`, enlaces o
+IDs de Drive, roles incompletos, fotos combinadas, cuatro caras separadas y la
+exportación de una Google Sheet nativa a XLSX durante la sincronización.
+
 La simulación local completa 70 casos y 140 actas, conserva bloqueos y estados
 inciertos, genera evidencia ficticia y no duplica envíos virtuales al repetir.
 No es prueba de una presentación real.
