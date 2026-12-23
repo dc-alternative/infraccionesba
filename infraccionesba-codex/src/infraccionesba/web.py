@@ -479,10 +479,22 @@ def inicio():
                           if estado_evidencia == "EVIDENCIA_PENDIENTE" else
                           "Sin respaldo PDF registrado"),
         }
-        phases = "".join(f"""<li class="phase {tone.get(fase['estado'], 'quiet')}" data-phase="{html.escape(fase['nombre'], quote=True)}">
+        finalizadas = {"VALIDADO", "CARGADOS", "PRESENTADO", "REGISTRADA", "COMPLETADO"}
+        progreso_fases = 0
+        for fase in caso["fases"]:
+            if fase["estado"] not in finalizadas:
+                break
+            progreso_fases += 1
+        progreso = min(100, round(progreso_fases / max(1, len(caso["fases"]) - 1) * 100))
+        fase_actual = min(progreso_fases, max(0, len(caso["fases"]) - 1))
+        fases_html = []
+        for i, fase in enumerate(caso["fases"], 1):
+            activo = " phase-current" if i - 1 == fase_actual else ""
+            fases_html.append(f"""<li class="phase {tone.get(fase['estado'], 'quiet')}{activo}"
+data-phase="{html.escape(fase['nombre'], quote=True)}" data-layout data-layout-id="{html.escape(caso['id_caso'] + '-' + fase['nombre'], quote=True)}">
 <span class="phase-number">{i:02}</span><div class="phase-label"><strong>{html.escape(fase['nombre'])}</strong>
-<small>{html.escape(fase_desc.get(fase['nombre'], ''))}</small></div>{chip(fase['estado'])}</li>"""
-            for i, fase in enumerate(caso["fases"], 1))
+<small>{html.escape(fase_desc.get(fase['nombre'], ''))}</small></div>{chip(fase['estado'])}</li>""")
+        phases = "".join(fases_html)
         actas = []
         for i, acta in enumerate(caso["actas"], 1):
             events = "".join(f"""<li class="event {tone.get(item['estado'], 'quiet')}" data-event-id="{html.escape(str(item['estado']) + '|' + str(item['fecha']), quote=True)}">
@@ -513,7 +525,7 @@ def inicio():
             elif pdf and pdf.get("estado") == "PENDIENTE":
                 pdf_html = (f'<p class="reason">Presentación verificada. PDF pendiente · '
                             f'{html.escape(pdf.get("motivo", ""))}</p>')
-            actas.append(f"""<article class="acta-card" data-acta="{html.escape(acta['acta'], quote=True)}" data-state="{html.escape(acta['estado'], quote=True)}"><div class="acta-title">
+            actas.append(f"""<article class="acta-card" data-layout data-layout-id="{html.escape(caso['id_caso'] + '-' + acta['acta'], quote=True)}" data-acta="{html.escape(acta['acta'], quote=True)}" data-state="{html.escape(acta['estado'], quote=True)}"><div class="acta-title">
 <div><span class="eyebrow">ACTA OBJETIVO {i:02}</span><h4>{html.escape(acta['acta'])}</h4></div>
 {chip(acta['estado'])}</div><div class="acta-badges"><span>Cola {chip(acta['estado_cola'])}</span>
 <span>Portal {chip(acta['estado_portal'])}</span></div><h5>Historial</h5>
@@ -543,15 +555,15 @@ def inicio():
 <div><span>Resultado</span><strong>{html.escape(str(conciliacion['mensaje']))}</strong></div></div>
 <div class="portal-actas"><div><span>Actas elegidas</span><strong>{html.escape(actas_esperadas)}</strong></div>
 <div><span>Actas vistas en el portal para el dominio</span><strong>{html.escape(actas_observadas)}</strong></div></div></section>"""
-        return f"""<article class="case-card" data-case-id="{html.escape(caso['id_caso'], quote=True)}" data-state="{html.escape(caso['estado'], quote=True)}" data-search="{search}">
-<header class="case-heading"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
+        return f"""<article class="case-card" data-layout data-case-id="{html.escape(caso['id_caso'], quote=True)}" data-state="{html.escape(caso['estado'], quote=True)}" data-search="{search}">
+<header class="case-heading" data-layout data-layout-id="{html.escape(caso['id_caso'] + '-heading', quote=True)}"><div class="case-identity"><span class="eyebrow">CASO · {html.escape(caso['id_caso'])}</span>
 <h2>{html.escape(caso['dominio'] or 'Dominio sin informar')}</h2><p class="domain">{len(caso['actas'])} actas · {html.escape(formato_importe(caso.get('deuda_objetivo')))}</p></div>
 <div class="case-status">{chip(caso['estado'])}<small>Último cambio · {html.escape(formato_hora_argentina(caso['actualizado']))}</small></div></header>
-<div class="case-facts"><div><span>Actas elegidas</span><strong>{caso['cantidad_actas']}</strong></div>
+<div class="case-facts" data-layout data-layout-id="{html.escape(caso['id_caso'] + '-facts', quote=True)}"><div><span>Actas elegidas</span><strong>{caso['cantidad_actas']}</strong></div>
 <div><span>Causas esperadas</span><strong>{html.escape(str(caso.get('causas_esperadas_portal') or '—'))}</strong></div>
 <div><span>Origen</span><strong>{'Google Drive' if caso['fuentes_drive'] else 'Local'}</strong></div></div>
-<details class="case-details"><summary>Ver validaciones y actividad</summary><div class="case-expanded">{conciliacion_html}
-<section class="journey"><div class="section-heading"><div><span class="eyebrow">PROGRESO</span><h3>Etapas del caso</h3></div></div><ol class="phase-track">{phases}</ol></section>
+<details class="case-details" data-layout data-layout-id="{html.escape(caso['id_caso'] + '-details', quote=True)}" data-progress="{progreso}"><summary>Ver validaciones y actividad</summary><div class="case-expanded">{conciliacion_html}
+<section class="journey"><div class="section-heading"><div><span class="eyebrow">PROGRESO</span><h3>Etapas del caso</h3></div></div><div class="phase-route"><div class="phase-rail"><span class="phase-fill" style="width:{progreso}%"></span></div><ol class="phase-track">{phases}</ol></div></section>
 <section class="actas-section"><div class="section-heading"><div><span class="eyebrow">DETALLE</span><h3>Actas y actividad</h3></div></div>
 <div class="acta-grid">{''.join(actas)}</div></section></div></details></article>"""
 
@@ -573,21 +585,21 @@ Validar Excel</button></li>""" for f in archivos)
     return f"""<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Torre de Control · InfraccionesBA</title>
 <style>
-:root{{--ink:#202b33;--muted:#68757d;--line:#e3e8eb;--paper:#f7f8fa;--surface:#fff;--teal:#176f65;--green:#176f65;--green-bg:#e9f4f1;--amber:#8a5e0b;--amber-bg:#fff3d9;--red:#a34141;--red-bg:#faeceb;--blue:#3c6d91;--blue-bg:#edf3f8;--gray-bg:#f0f2f4}}
+:root{{--ink:#171b2c;--muted:#657087;--line:#e1e5ef;--paper:#f4f6fb;--surface:#fff;--teal:#5845ec;--accent:#634cff;--cyan:#21b8e6;--green:#167b58;--green-bg:#e8f6ef;--amber:#986300;--amber-bg:#fff3d8;--red:#bb4054;--red-bg:#ffedf0;--blue:#3868e8;--blue-bg:#edf1ff;--gray-bg:#f0f2f7}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}}
 .shell{{max-width:1060px;margin:0 auto;padding:26px 30px 48px}}.sidebar{{display:none}}.workspace{{min-width:0;padding:0}}
 .topbar{{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:0 0 24px;padding:0 0 16px;border-bottom:1px solid var(--line)}}
-.brand{{display:flex;align-items:center;gap:10px;min-width:0}}.brand-icon{{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:#e5f2ef;color:var(--teal);font-size:12px;font-weight:750}}
+.brand{{display:flex;align-items:center;gap:10px;min-width:0}}.brand-icon{{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#674cff,#20b9e6);color:#fff;font-size:12px;font-weight:750;box-shadow:0 5px 14px #604cff35}}
 .brand-name{{display:block;font-size:13px;font-weight:700}}.brand-sub{{display:block;color:var(--muted);font-size:10px}}
-.sync-actions{{display:grid;justify-items:end;gap:4px}}.sync-btn{{border:0;border-radius:7px;background:var(--teal);padding:10px 13px;color:#fff;font:650 11px "Segoe UI",system-ui,sans-serif;cursor:pointer}}
-.sync-btn:hover{{background:#105b53}}.sync-btn:disabled{{opacity:.65;cursor:wait}}.sync-actions small{{max-width:350px;color:var(--muted);font-size:9px;text-align:right}}
+.sync-actions{{display:grid;justify-items:end;gap:4px}}.sync-btn{{border:0;border-radius:8px;background:linear-gradient(110deg,#614aff,#168fdd);padding:10px 14px;color:#fff;font:650 11px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 14px #604cff30;transition:box-shadow .2s,filter .2s}}
+.sync-btn:hover{{filter:brightness(1.07);box-shadow:0 7px 19px #604cff42}}.sync-btn:disabled{{opacity:.65;cursor:wait}}.sync-actions small{{max-width:350px;color:var(--muted);font-size:9px;text-align:right}}
 .intro{{margin:0 0 18px}}.intro h1{{margin:0;font-size:25px;line-height:1.2;letter-spacing:-.025em}}.intro p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
 .demo-banner{{display:flex;gap:10px;align-items:center;margin:0 0 16px;padding:10px 12px;border:1px solid #e7d5a8;border-radius:8px;background:#fff8e9;color:#654d19;font-size:11px}}.demo-banner span{{display:block;font-size:10px}}
-.metrics{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 24px}}.metric{{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}}
-.metric span,.metric small{{display:block;color:var(--muted)}}.metric span{{font-size:10px}}.metric strong{{display:block;margin:2px 0;font-size:21px;line-height:1.25;font-variant-numeric:tabular-nums}}.metric small{{font-size:9px}}
+.metrics{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 24px}}.metric{{position:relative;overflow:hidden;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}}.metric::before{{position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#674cff,#25c1e7);content:""}}.metric:nth-child(2)::before{{background:linear-gradient(90deg,#22b6e5,#497bff)}}.metric:nth-child(3)::before{{background:linear-gradient(90deg,#ff9b54,#f25a7b)}}
+.metric span,.metric small{{display:block;color:var(--muted)}}.metric span{{font-size:10px}}.metric strong{{display:block;margin:2px 0;color:#352a9c;font-size:23px;line-height:1.25;font-variant-numeric:tabular-nums}}.metric small{{font-size:9px}}
 .listing-head{{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 9px}}.listing-head h2{{margin:0;font-size:16px;letter-spacing:-.015em}}.listing-head p{{margin:3px 0 0;color:var(--muted);font-size:10px}}
 .search label{{display:block;margin:0 0 3px;color:var(--muted);font-size:9px}}.search input{{width:min(270px,45vw);height:35px;padding:0 10px;border:1px solid #d5dde1;border-radius:7px;background:#fff;color:var(--ink);font:12px "Segoe UI",system-ui,sans-serif}}
-#countline{{margin:0 0 8px;color:var(--muted);font-size:10px}}.case-list{{display:grid;gap:9px}}.case-card{{overflow:hidden;border:1px solid var(--line);border-radius:9px;background:var(--surface);animation:arrive .2s ease-out both}}
+#countline{{margin:0 0 8px;color:var(--muted);font-size:10px}}.case-list{{display:grid;gap:10px}}.case-card{{position:relative;overflow:hidden;border:1px solid #dfe3f0;border-radius:10px;background:var(--surface);box-shadow:0 6px 22px #5145c90b}}.case-card::before{{display:block;height:3px;background:linear-gradient(90deg,#634cff,#20bde5 70%,#ff9b54);content:""}}
 .case-heading{{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 16px 11px}}.case-identity{{min-width:0}}.eyebrow{{display:block;color:#78848a;font-size:8px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}}
 .case-heading h2{{margin:3px 0 0;font-size:19px;line-height:1.2;letter-spacing:-.02em}}.domain{{margin:3px 0 0;color:var(--muted);font-size:11px}}.case-status{{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:4px}}.case-status small{{color:var(--muted);font-size:9px}}
 .chip{{display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:650;line-height:1.15;white-space:nowrap}}.chip-dot{{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}}
@@ -601,10 +613,11 @@ Validar Excel</button></li>""" for f in archivos)
 .portal-check-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}}.portal-check-grid span,.portal-actas span{{display:block;color:var(--muted);font-size:8px}}.portal-check-grid strong,.portal-actas strong{{display:block;margin-top:2px;font-size:9px;overflow-wrap:anywhere}}
 .portal-actas{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}}
 .journey,.actas-section{{padding:10px 16px}}.journey{{border-top:1px solid var(--line)}}.actas-section{{border-top:1px solid var(--line)}}.section-heading{{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 7px}}.section-heading h3{{margin:2px 0 0;font-size:12px}}
-.phase-track{{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}}.phase{{position:relative;display:flex;align-items:flex-start;gap:7px;min-height:45px;padding:5px 2px 18px;border:0;background:transparent}}
-.phase:not(:last-child)::after{{content:"";position:absolute;top:10px;right:-4px;width:8px;height:1px;background:#d7dfe3}}.phase-number{{display:grid;place-items:center;flex:none;width:17px;height:17px;border-radius:50%;background:#eef1f3;color:#617078;font-size:7px;font-weight:700}}
-.phase.ok .phase-number{{background:var(--green-bg);color:var(--green)}}.phase.attention .phase-number{{background:var(--amber-bg);color:var(--amber)}}.phase.running .phase-number{{background:var(--blue-bg);color:var(--blue)}}.phase-label{{min-width:0}}
-.phase-label strong{{display:block;font-size:9px;line-height:1.25}}.phase-label small{{display:none}}.phase>.chip{{position:absolute;left:0;bottom:0;padding:2px 5px;font-size:7px}}
+.phase-route{{position:relative}}.phase-rail{{position:absolute;top:13px;left:12.5%;right:12.5%;height:3px;overflow:hidden;border-radius:5px;background:#e8eaf5}}.phase-fill{{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#644aff,#16bee6);box-shadow:0 0 9px #4d77f65c}}
+.phase-track{{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}}.phase{{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:58px;padding:4px 2px 18px;border:0;background:transparent;text-align:center}}
+.phase-number{{position:relative;z-index:1;display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #dce0ef;border-radius:50%;background:#f3f4f9;color:#69738a;font-size:7px;font-weight:700;box-shadow:0 0 0 3px #fff}}
+.phase.ok .phase-number{{border-color:#4e44da;background:linear-gradient(135deg,#654cff,#2cabe2);color:#fff}}.phase.attention .phase-number{{border-color:#f0a246;background:linear-gradient(135deg,#ffb34d,#ff7d62);color:#fff}}.phase.running .phase-number{{border-color:#4384ed;background:linear-gradient(135deg,#4976f3,#29bde8);color:#fff}}.phase-current .phase-number{{box-shadow:0 0 0 4px #eae7ff,0 0 16px #6750f66b}}.phase-label{{min-width:0}}
+.phase-label{{width:100%;min-width:0}}.phase-label strong{{display:block;font-size:9px;line-height:1.25}}.phase-label small{{display:none}}.phase>.chip{{position:absolute;left:50%;bottom:0;padding:2px 5px;font-size:7px;transform:translateX(-50%)}}
 .acta-grid{{display:grid;grid-template-columns:1fr;gap:0}}.acta-card{{display:grid;grid-template-columns:minmax(145px,.75fr) minmax(0,1.25fr);gap:7px 14px;padding:9px 0;border-top:1px solid var(--line)}}
 .acta-title{{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px}}.acta-title h4{{margin:2px 0 0;font-size:11px;overflow-wrap:anywhere}}.acta-badges{{grid-column:1;grid-row:2;display:flex;flex-wrap:wrap;gap:5px;margin:0}}
 .acta-badges>span{{display:flex;align-items:center;gap:3px;color:var(--muted);font-size:8px}}.acta-badges .chip{{font-size:7px}}.acta-card h5{{grid-column:2;grid-row:1;margin:0;color:var(--muted);font-size:8px;text-transform:uppercase;letter-spacing:.06em}}
