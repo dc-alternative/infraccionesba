@@ -31,6 +31,55 @@ function eventIds(card) {
   return new Set([...card.querySelectorAll(".event[data-event-id]")].map((event) => event.dataset.eventId));
 }
 
+function bindDisclosure(details) {
+  if (details.dataset.motionBound) return;
+  details.dataset.motionBound = "true";
+  const summary = details.querySelector("summary");
+  const content = details.querySelector(".case-expanded");
+  if (!summary || !content) return;
+
+  summary.addEventListener("click", (event) => {
+    if (!details.open || reduceMotion.matches) return;
+    event.preventDefault();
+    if (details.dataset.motionClosing === "true") return;
+    details.dataset.motionClosing = "true";
+    const height = content.getBoundingClientRect().height;
+    content.style.overflow = "hidden";
+    animate(content, { height: [height, 0], opacity: [1, 0], y: [0, -4] }, {
+      duration: 0.18,
+      ease: easing,
+      onComplete: () => {
+        details.open = false;
+        content.style.height = "";
+        content.style.opacity = "";
+        content.style.transform = "";
+        content.style.overflow = "";
+        details.dataset.motionClosing = "false";
+      },
+    });
+  });
+
+  details.addEventListener("toggle", () => {
+    if (!details.open || reduceMotion.matches || details.dataset.motionClosing === "true") return;
+    const height = content.scrollHeight;
+    content.style.overflow = "hidden";
+    animate(content, { height: [0, height], opacity: [0, 1], y: [-4, 0] }, {
+      duration: 0.2,
+      ease: easing,
+      onComplete: () => {
+        content.style.height = "";
+        content.style.opacity = "";
+        content.style.transform = "";
+        content.style.overflow = "";
+      },
+    });
+  });
+}
+
+function bindDisclosures(root = document) {
+  root.querySelectorAll("details.case-details").forEach(bindDisclosure);
+}
+
 function animateStatusChanges(card, before) {
   const newPhases = phaseStates(card);
   const newActas = actaStates(card);
@@ -55,6 +104,10 @@ function animateStatusChanges(card, before) {
     play(phase?.querySelector(".chip"), { opacity: [0.55, 1], y: [3, 0] });
   }
 
+  if (changedPhaseNames.length || changedActas.length) {
+    play(card, { backgroundColor: ["#edf7f3", "#ffffff"] }, { duration: 0.5 });
+  }
+
   for (const actaId of changedActas) {
     const acta = [...card.querySelectorAll(".acta-card[data-acta]")]
       .find((item) => item.dataset.acta === actaId);
@@ -75,6 +128,7 @@ function updateCard(current, incoming) {
   [...current.querySelectorAll("details")].forEach((item, index) => {
     item.open = openDetails[index] ?? false;
   });
+  bindDisclosures(current);
   current.dataset.state = incoming.dataset.state;
   current.dataset.search = incoming.dataset.search;
   animateStatusChanges(current, before);
@@ -142,6 +196,7 @@ async function refreshCases() {
         updateCard(current, incoming);
       } else {
         currentList.append(incoming);
+        bindDisclosures(incoming);
         incoming.hidden = false;
         play(incoming, { opacity: [0, 1], y: [8, 0] }, { duration: 0.28 });
       }
@@ -168,6 +223,7 @@ async function refreshCases() {
 
 const search = document.getElementById("search-case");
 search?.addEventListener("input", () => filterCases());
+bindDisclosures();
 
 if (!reduceMotion.matches) {
   document.querySelectorAll(".case-card[data-case-id]").forEach((card, index) => {
