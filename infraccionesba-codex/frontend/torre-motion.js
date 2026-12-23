@@ -107,6 +107,13 @@ function bindDisclosure(details) {
       damping: 21,
       delay: stagger(0.055),
     });
+    const proofs = [...details.querySelectorAll(".proof-card")];
+    animate(proofs, { opacity: [0, 1], y: [16, 0], scale: [0.96, 1] }, {
+      type: "spring",
+      stiffness: 250,
+      damping: 19,
+      delay: stagger(0.09, { startDelay: 0.12 }),
+    });
   });
 }
 

@@ -126,14 +126,25 @@ que Drive o el portal estén disponibles.
 El 23/12/2026 se construyó `infraccionesba:0.3.0` en Cachy con el Dockerfile
 del proyecto y se levantó el Compose aislado `infraccionesba-staging`. El
 servicio queda publicado solo en `127.0.0.1:8080`, con volumen propio,
-autenticación de prueba y sin configurar Drive. Se creó el caso sintético
-`DEMO-001` para revisar la interfaz. No se copiaron a Cachy el `.env` de
-desarrollo ni documentos del caso AF536FS.
+autenticación de prueba y sin configurar Drive. La base de staging contiene
+los resúmenes de `CASO2-AF536FS` y `HTB392-PILOTO`. El primero está PRESENTADO.
+El segundo queda BLOQUEADO/REVISAR porque el acta observada no coincide con la
+acta objetivo.
 
-La imagen inició saludable, `/health` respondió `200` y el panel autenticado
-respondió `200` mostrando el caso sintético. La suite pasó con 109 pruebas y
-8 subtests. Esto cubre build, arranque, healthcheck y render del panel. No
-valida sincronización Drive, descarga de adjuntos ni presentación en el portal.
+Al crear esos resúmenes se omitió la carpeta de evidencia. Por ese motivo la
+torre inicialmente mostró el PDF de AF536FS como pendiente. El 23/12 se copió
+al volumen de staging solo el PDF de respaldo y el manifiesto mínimo de ese
+comprobante, sin DNI ni cédula. El SHA-256 coincidió con el archivo original
+(`5200f68d80186b62d58dfa0f0c94f933865df382874cb48804c676050a4aaea5`). El
+verificador del panel dentro del contenedor lo reconoce como GENERADO. No se
+transfirieron capturas del portal ni documentos fuente de identidad.
+
+La imagen inició saludable y `/health` respondió `200`. La suite local pasó con
+109 pruebas. Esto cubre build del recurso Motion, verificación del PDF y render
+del panel. No valida sincronización Drive, descarga de adjuntos ni presentación
+en el portal. Los cambios visuales posteriores al commit de despliegue todavía
+requieren reconstruir la imagen para que aparezcan en la página servida por
+Cachy.
 Para verlo desde el equipo operador, usar un túnel SSH local y abrir
 `http://127.0.0.1:18080/`:
 

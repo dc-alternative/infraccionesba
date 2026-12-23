@@ -59,10 +59,13 @@ class WebTest(unittest.TestCase):
                     "resultado":"PDF_RESPALDO_GENERADO", "pdf_respaldo":{
                     "archivo":pdf_name, "bytes":len(pdf),
                     "sha256":hashlib.sha256(pdf).hexdigest(),
-                    "fecha_utc":"2026-12-22T10:05:00+00:00"}})
+                    "fecha_utc":"2026-12-22T10:05:00+00:00",
+                    "fecha_argentina":"22/12/2026 07:05 ART"}})
                 (folder / "manifiesto.json").write_text(json.dumps(datos), encoding="utf8")
                 respaldo = web.respaldo_pdf_acta("C1", "A1")
                 self.assertEqual(respaldo["estado"], "GENERADO")
+                self.assertEqual(respaldo["bytes"], len(pdf))
+                self.assertEqual(respaldo["fecha"], "22/12/2026 07:05 ART")
                 with patch.dict(os.environ, {"WEB_USER":"qa", "WEB_PASSWORD":"secret-long"}), \
                      patch.object(web, "EVIDENCE_DIR", base), TestClient(web.app) as client:
                     response = client.get(respaldo["archivo"], auth=("qa", "secret-long"))
@@ -143,7 +146,9 @@ class WebTest(unittest.TestCase):
             self.assertIn("Adjuntos",page)
             self.assertIn("PDF disponible",page)
             self.assertIn("A1",page)
-            self.assertIn("Descargar PDF de respaldo",page)
+            self.assertIn("Comprobante PDF verificado",page)
+            self.assertIn("Abrir comprobante",page)
+            self.assertIn("EVIDENCIA ARCHIVADA",page)
             self.assertIn("Torre de Control · InfraccionesBA",page)
 
     def test_portal_reconciliation_is_saved_and_shown_on_case(self):
