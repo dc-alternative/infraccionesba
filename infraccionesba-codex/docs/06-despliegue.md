@@ -120,6 +120,26 @@ cuenta de servicio y completarse `DRIVE_FOLDER_ID` antes de sincronizar.
 El estado saludable del contenedor solo acredita que responde `/health`, no
 que Drive o el portal estén disponibles.
 
+## Staging interno en Cachy
+
+El 23/12/2026 se construyó `infraccionesba:0.3.0` en Cachy con el Dockerfile
+del proyecto y se levantó el Compose aislado `infraccionesba-staging`. El
+servicio queda publicado solo en `127.0.0.1:8080`, con volumen propio,
+autenticación de prueba y sin configurar Drive. Se creó el caso sintético
+`DEMO-001` para revisar la interfaz. No se copiaron a Cachy el `.env` de
+desarrollo ni documentos del caso AF536FS.
+
+La imagen inició saludable, `/health` respondió `200` y el panel autenticado
+respondió `200` mostrando el caso sintético. La suite pasó con 109 pruebas y
+8 subtests. Esto cubre build, arranque, healthcheck y render del panel. No
+valida sincronización Drive, descarga de adjuntos ni presentación en el portal.
+Para verlo desde el equipo operador, usar un túnel SSH local y abrir
+`http://127.0.0.1:18080/`:
+
+```bash
+ssh -N -L 18080:127.0.0.1:8080 cachyclaw-ts
+```
+
 ## Validación pendiente
 
 El script `EmpaquetarImagen.ps1` valida que el motor responda y que la

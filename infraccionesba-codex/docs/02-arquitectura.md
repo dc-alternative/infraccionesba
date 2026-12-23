@@ -21,7 +21,7 @@ Un contenedor Linux en servidor propio en Chile, un worker inicialmente serial, 
 - Drive: cuenta de servicio o OAuth con mínimo acceso a carpeta autorizada. Guardar secretos fuera de imagen/Git. Definir política de retención, acceso del gestor y tratamiento de documentos personales antes de producción.
 - Observabilidad: conteos de estados, latencias, errores por código y ID interno; no guardar secretos ni PII en logs.
 
-## Contrato de entrada (pestañas Casos y Adjuntos)
+## Contrato de entrada (hoja Casos)
 Una fila = un caso agrupable para una misma persona/patente.
 | Columna | Tipo y ejemplo sintético |
 | --- | --- |
@@ -31,21 +31,17 @@ Una fila = un caso agrupable para una misma persona/patente.
 | numero_tramite | Texto: 00000000000 |
 | sexo | Texto: F/M/X según documento; confirmar opciones reales |
 | actas | Texto separado por ; (ACTA-01;ACTA-02) |
-| causas_esperadas_portal | Texto numérico: 2 |
-| deuda_objetivo | Texto ARS: 175500.00 |
+| motivo | Texto exacto aprobado por gestor |
+| adjuntos | IDs/referencias de Drive separados por ; |
 | autorizado | SI / NO; aprobación de presentación para la fila concreta |
 
-La cantidad objetivo se deriva de `actas` y el motivo se fija como `DESCARGO_GENERICO`.
-En `Adjuntos`, una fila por documento con `id_caso`, `rol` y `drive_file_id`.
-El rol define si es DESCARGO, DNI, cédula, una cara específica o una foto
-combinada. El demo admite referencias ficticias; la integración real debe verificar
-vigencia, contenido/tamaño, asociaciones y disponibilidad de todos los documentos.
-Si cambia una fila aprobada, invalidar aprobación o exigir nueva aprobación.
+El demo admite referencias ficticias; la integración real debe verificar vigencia, contenido/tamaño, asociaciones y disponibilidad de todos los documentos. Si cambia una fila aprobada, invalidar aprobación o exigir nueva aprobación.
 
-El contrato admite tres PDFs/documentos históricos, un descargo más dos fotos
-combinadas, o un descargo más cuatro fotos separadas. La app verifica orden,
-roles, integridad y tamaño preventivo. La aceptación del paquete de cinco
-archivos en el portal real aún requiere comprobación supervisada.
+El contrato de adjuntos conserva el formato clásico descargo/DNI/cédula. También
+admite un formato explícito de descargo más dos fotos combinadas de frente y
+dorso, o cuatro fotos separadas en el orden DNI frente/dorso y cédula
+frente/dorso. El orden y los roles se incorporan a la huella de la fila. Esta
+capacidad de la aplicación no confirma que el portal acepte el tamaño total.
 
 ## Salida propuesta
 id_caso, acta, estado, fecha_hora, codigo_error, enlace_pdf, id_confirmacion (si el portal lo provee). Una fila por acta en el resultado. No duplicar credenciales personales en resultados.

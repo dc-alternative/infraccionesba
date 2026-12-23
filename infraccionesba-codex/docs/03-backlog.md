@@ -14,7 +14,6 @@
 - [x] Consulta real de una página en Mi Web desde Excel con Playwright e informe local.
 - [ ] Verificar identidad de sesión, listado vacío, paginación, otros estados y elegibilidad por acta.
 - [x] Adaptador de lectura de Excel desde Drive con sincronización manual en panel e historial idempotente.
-- [x] Exportar Google Sheets nativo a XLSX local durante la sincronización de Drive.
 - [ ] Configurar y validar el adaptador con la carpeta y cuenta de servicio productivas.
 - [ ] Descargar adjuntos referenciados por cada fila y colocar los casos validados en una cola.
 - [ ] Validar documentos reales y snapshot/hash de la aprobación.

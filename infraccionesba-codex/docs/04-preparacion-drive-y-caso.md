@@ -4,11 +4,9 @@
 
 La carpeta indicada para el contexto contiene un `Contexto_funcional.txt` vacío. La carpeta del caso real contiene tres imágenes JPEG. No se encontró un Excel ni un PDF de descargo. Los documentos no se copiaron al repositorio. Se abrió una sesión supervisada de solo lectura para comprobar el acceso. El portal mostró la pantalla de constitución del Domicilio Vial Electrónico antes del listado. No se seleccionó un acta, no se adjuntó documentación y no se presentó un descargo.
 
-La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) está vacía y no contiene datos de clientes. La pestaña `Casos` usa 9 campos: `id_caso`, `patente`, `dni`, `numero_tramite`, `sexo`, `actas`, `causas_esperadas_portal`, `deuda_objetivo` y `autorizado`. `cantidad_causas_objetivo` se deriva del número de actas. El motivo es siempre `DESCARGO_GENERICO`. Los IDs y las referencias se guardan como texto, y las listas de actas se separan con punto y coma. La deuda se expresa en ARS con punto decimal y hasta dos decimales, sin separador de miles, por ejemplo `175500.00`.
+La plantilla [plantilla_casos.xlsx](../templates/plantilla_casos.xlsx) es vacía y no contiene datos de clientes. Incluye `causas_esperadas_portal`, `deuda_objetivo`, `cantidad_causas_objetivo`, `adjunto_descargo`, `adjunto_dni`, `adjunto_cedula` y `adjuntos_identidad`. El lector busca encabezados dentro de las primeras 20 filas. En la plantilla están en la fila 6. Los identificadores se guardan como texto, las listas se separan con punto y coma, y la cantidad objetivo debe coincidir con el número de actas indicado. La deuda se expresa como importe ARS con punto decimal y dos decimales, sin separador de miles, por ejemplo `1234567.89`.
 
-La pestaña `Adjuntos` contiene una fila por archivo con `id_caso`, `rol` y `drive_file_id`. Se admite un enlace de Drive o su ID. Para fotos separadas, cada caso debe tener `DESCARGO`, `DNI_FRENTE`, `DNI_DORSO`, `CEDULA_FRENTE` y `CEDULA_DORSO`. También se admiten dos fotos combinadas con roles `DNI_CEDULA_FRENTE` y `DNI_CEDULA_DORSO`, o el formato histórico `DESCARGO`, `DNI`, `CEDULA`. El lector valida que los roles estén completos y que no se mezclen modalidades.
-
-La recomendación es conservar cuatro JPEG separados con el rol explícito para que cada cara se pueda revisar sin reducir los documentos en un collage. La aplicación prepara las imágenes y bloquea paquetes por encima de su límite preventivo. El portal devolvió HTTP 413 en un intento anterior de cinco archivos, así que la aceptación del paquete con cuatro fotos separadas todavía requiere validación supervisada. Si se usan las dos fotos combinadas, hay que comprobar visualmente que los cuatro lados y sus datos sigan legibles.
+Se admiten dos esquemas de archivos. El existente usa `adjunto_descargo`, `adjunto_dni` y `adjunto_cedula`. El esquema de lados usa `adjunto_descargo` más `adjuntos_identidad`, que lleva dos imágenes combinadas (frente y dorso de ambos documentos en cada foto) o cuatro imágenes en el orden DNI frente, DNI dorso, cédula frente y cédula dorso. No mezclar los esquemas. El campo nuevo admite exactamente 2 o 4 referencias. En Drive se ingresan IDs separados por punto y coma. El preparador local espera nombres simples dentro de `documentos/`. La descarga/resolución de referencias Drive a archivos locales todavía falta, así que no se debe asumir que el ciclo Drive-adjuntos está terminado.
 
 ## Estructura de carpetas recomendada en Drive
 
@@ -16,6 +14,7 @@ La recomendación es conservar cuatro JPEG separados con el rol explícito para 
 InfraccionesBA/
   entrada/
     casos.xlsx
+    adjuntos/
       <archivos fuente con IDs estables de Drive>
   salida/
     resultados.xlsx
@@ -37,7 +36,7 @@ No usar DNI, número de trámite, nombre o patente en nombres de carpeta/archivo
 
 1. Sincronizar el Excel desde la carpeta de entrada y registrar archivo, ID de Drive, fecha y huella de contenido.
 2. Validar que los encabezados existan, cada valor sensible sea texto, los IDs sean únicos, `autorizado` sea SI y la aprobación corresponda a la versión exacta de la fila.
-3. Resolver y descargar cada `drive_file_id` de la pestaña `Adjuntos` desde la carpeta permitida. Comprobar que el archivo está disponible, su tipo/tamaño permitido y su huella. Rechazar referencias ausentes o repetidas. Esta descarga/asociación automática desde Drive sigue pendiente.
+3. Resolver y descargar cada ID de `adjuntos` desde la carpeta permitida. Comprobar que el archivo está disponible, su tipo/tamaño permitido y su huella. Rechazar referencias ausentes o repetidas.
 4. Comprobar que el conjunto incluye el escrito de descargo y los documentos identificatorios/requeridos por el procedimiento. No inferir que una foto es legible o que un documento cumple el requisito solo por su nombre.
 5. Preparar los archivos en orden, sin modificar los originales. Si se convierte un PDF a imágenes, revisar visualmente todas las páginas, legibilidad, orientación, firma y correspondencia con el caso. Guardar huellas de originales y derivados.
 6. Consultar el portal y reconciliar titular, patente, acta exacta y elegibilidad. Guardar evidencia de la consulta. Una coincidencia automática no reemplaza la revisión humana.

@@ -9,13 +9,9 @@ from . import drive
 def sincronizar(db, inbox, servicio=None):
     servicio = servicio or drive.cliente()
     archivos = drive.listar(servicio)
-    tipos = {
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.google-apps.spreadsheet",
-    }
-    libros = [x for x in archivos if x.get("mimeType") in tipos and (
-        x.get("mimeType") == "application/vnd.google-apps.spreadsheet"
-        or Path(x.get("name", "")).suffix.lower() == ".xlsx")]
+    libros = [x for x in archivos if Path(x.get("name", "")).suffix.lower() == ".xlsx"
+              and x.get("mimeType") ==
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
     inbox = Path(inbox)
     inbox.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db, timeout=15)
@@ -39,10 +35,7 @@ def sincronizar(db, inbox, servicio=None):
                 version = (meta.get("md5Checksum") or meta.get("modifiedTime") or file_id)
                 carpeta = inbox / re.sub(r"[^A-Za-z0-9_-]", "_", file_id) / re.sub(
                     r"[^A-Za-z0-9_-]", "_", version)
-                if meta.get("mimeType") == "application/vnd.google-apps.spreadsheet":
-                    local, completo = drive.exportar_google_sheet(servicio, file_id, carpeta)
-                else:
-                    local, completo = drive.descargar(servicio, file_id, carpeta)
+                local, completo = drive.descargar(servicio, file_id, carpeta)
                 con.execute("""INSERT INTO drive_files(file_id,name,modified,md5,local_path)
                     VALUES(?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET
                     name=excluded.name,modified=excluded.modified,md5=excluded.md5,

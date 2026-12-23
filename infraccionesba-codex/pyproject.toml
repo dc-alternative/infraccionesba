@@ -12,6 +12,7 @@ dependencies = ["openpyxl>=3.1,<4", "Pillow>=10", "fastapi>=0.115,<1", "uvicorn[
 drive = ["google-api-python-client>=2,<3", "google-auth>=2,<3"]
 portal = ["playwright>=1.45,<2"]
 integrations = ["playwright>=1.45,<2", "google-api-python-client>=2,<3", "google-auth>=2,<3"]
+test = ["pytest>=8,<10", "httpx2>=2,<3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
