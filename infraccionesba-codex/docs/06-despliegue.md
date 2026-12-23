@@ -97,7 +97,8 @@ HTTPS, usuarios/roles y controles adicionales.
 
 ## Persistencia y actualización
 
-SQLite se guarda en el volumen nombrado `operacion`. Antes de actualizar,
+SQLite y la evidencia se guardan en el volumen nombrado `operacion`, con la
+base en `/data/operacion.sqlite` y los PDF en `/data/evidencia`. Antes de actualizar,
 respaldá ese volumen y conservá el TAR de la versión anterior. Cargá el nuevo
 TAR, actualizá la etiqueta en `compose.server.yaml` si cambia la versión y
 recreá el servicio. No ejecutes `docker compose down -v` en un entorno con
