@@ -63,6 +63,7 @@ function animateStatusChanges(card, before) {
 }
 
 function updateCard(current, incoming) {
+  const openDetails = [...current.querySelectorAll("details")].map((item) => item.open);
   const before = {
     state: current.dataset.state,
     phases: phaseStates(current),
@@ -71,6 +72,9 @@ function updateCard(current, incoming) {
   };
 
   current.innerHTML = incoming.innerHTML;
+  [...current.querySelectorAll("details")].forEach((item, index) => {
+    item.open = openDetails[index] ?? false;
+  });
   current.dataset.state = incoming.dataset.state;
   current.dataset.search = incoming.dataset.search;
   animateStatusChanges(current, before);
